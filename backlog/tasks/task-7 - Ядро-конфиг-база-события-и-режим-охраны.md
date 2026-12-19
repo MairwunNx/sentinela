@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T22:49:56Z'
+updated_date: '2026-12-19T22:51:23Z'
 field_updated_at:
   status: '2026-12-19T22:42:18.095Z'
   assignee: '2026-12-19T22:42:18.095Z'
-  content: '2026-12-19T22:49:56.564Z'
+  content: '2026-12-19T22:51:23.808Z'
 labels:
   - core
 milestone: m-0
@@ -159,3 +159,19 @@ workflow_history:
 Docker (sentinela:t7): /health 200, /local через опубликованный порт — 404, docker exec curl /local/arm → ARMED, /metrics внутри, docker stop за 154 мс с кодом 0, docker start → ARMED, база в /data.
 Открыто: #3 — потоки поднимает TASK-8 (сейчас порт StreamControl вызывается, драйвера нет); #7 — дописать сегменты (TASK-9) и не поднимать dead man's switch (TASK-8, отметка stopped_at в service_state уже пишется); #9 — сообщение уходит в Notifier, в Telegram его доставит TASK-10.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-19T22:51:23Z by @claude
+
+> decision-18 (proposed): /metrics на отдельном порту 9464, команды /local/* только с самой машины до бота и веба. Принять? Варианты: а) принять (рекомендую); б) /metrics на публичном порту с токеном.
+
+### Q2
+
+Asked 2026-12-19T22:51:23Z by @claude
+
+> Сейчас тревогу в ARMED поднимают только person и contact, а motion и sound лишь сохраняются до инцидентов TASK-13. Так оставить? а) да, до TASK-13 (рекомендую: меньше ложных тревог от света и шума); б) motion тоже поднимает тревогу.
+<!-- SECTION:QUESTIONS:END -->
