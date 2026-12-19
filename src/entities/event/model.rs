@@ -1,9 +1,10 @@
 use crate::shared::infra::db::Migration;
 
-pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-20-events",
-    statements: &[
-        "CREATE TABLE events (
+pub const MIGRATIONS: [Migration; 2] = [
+    Migration {
+        id: "2026-12-20-events",
+        statements: &[
+            "CREATE TABLE events (
             id {id},
             at BIGINT NOT NULL,
             source VARCHAR(64) NOT NULL,
@@ -12,6 +13,12 @@ pub const MIGRATIONS: [Migration; 1] = [Migration {
             kind VARCHAR(16) NOT NULL,
             confidence DOUBLE PRECISION NOT NULL
         )",
-        "CREATE INDEX events_at ON events (at)",
-    ],
-}];
+            "CREATE INDEX events_at ON events (at)",
+        ],
+    },
+    // Nullable, so the previous release still writes its rows after a rollback.
+    Migration {
+        id: "2026-12-20-events-severity",
+        statements: &["ALTER TABLE events ADD COLUMN severity VARCHAR(16)", "ALTER TABLE events ADD COLUMN detail TEXT"],
+    },
+];

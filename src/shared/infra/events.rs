@@ -39,6 +39,26 @@ impl EventKind {
     }
 }
 
+/// How much an event matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Severity {
+    Info,
+    /// Worth your attention now, such as one camera gone silent.
+    High,
+    /// Act at once, such as every camera and the router gone: no link or no power at home.
+    Critical,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Info => "info",
+            Self::High => "high",
+            Self::Critical => "critical",
+        }
+    }
+}
+
 /// One event from a source.
 #[derive(Debug, Clone)]
 pub struct Event {
@@ -51,6 +71,9 @@ pub struct Event {
     pub confidence: f32,
     /// Milliseconds since the Unix epoch.
     pub at: i64,
+    pub severity: Severity,
+    /// Words for a person, such as how long a camera was silent.
+    pub detail: Option<String>,
 }
 
 pub type EventSender = mpsc::Sender<Event>;

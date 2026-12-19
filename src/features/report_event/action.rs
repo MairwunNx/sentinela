@@ -1,4 +1,4 @@
-use crate::shared::infra::events::{Event, EventKind};
+use crate::shared::infra::events::{Event, EventKind, Severity};
 use crate::shared::infra::sources::local::LocalInbox;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
@@ -25,7 +25,16 @@ impl ReportEvent {
         if !(0.0..=1.0).contains(&confidence) {
             return Err(AppError::InvalidInput("confidence is from 0 to 1".into()));
         }
-        let event = Event { source: "local".into(), camera: report.camera, zone: report.zone, kind: report.kind, confidence, at: now_ms() };
+        let event = Event {
+            source: "local".into(),
+            camera: report.camera,
+            zone: report.zone,
+            kind: report.kind,
+            confidence,
+            at: now_ms(),
+            severity: Severity::Info,
+            detail: None,
+        };
         if self.inbox.send(event).await { Ok(()) } else { Err(AppError::Conflict("the local source has stopped".into())) }
     }
 }
