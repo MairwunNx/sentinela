@@ -1,15 +1,15 @@
 ---
 id: TASK-1
 title: Каркас репозитория
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T22:04:38Z'
+updated_date: '2026-12-19T22:21:02Z'
 field_updated_at:
-  status: '2026-12-19T20:10:07.964Z'
+  status: '2026-12-19T22:21:02.706Z'
   assignee: '2026-12-19T20:10:07.964Z'
-  content: '2026-12-19T22:04:38.500Z'
+  content: '2026-12-19T22:21:02.706Z'
 labels:
   - repo
 milestone: m-0
@@ -83,6 +83,10 @@ workflow_history:
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]}
   - at: '2026-12-19T22:04:38Z'
     checked: {ac: [1, 6, 9, 13]}
+  - at: '2026-12-19T22:21:02Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [13]}
 ---
 
 ## Description
@@ -106,8 +110,8 @@ workflow_history:
 - [x] #9 FAA подключена по https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/SETUP.md: навык `faa-setup`, плагин `faa` с `--scope project` в `.claude/settings.json`, строка про навык `faa` в CLAUDE.md
 - [x] #10 Слои по `examples/rust-axum` из FAA: `src/app` (`container.rs`, `routes.rs`), `src/features`, `src/entities`, `src/shared/{infra,lib}`, `/health` — первая фича
 - [x] #11 CLAUDE.md: решения — в `backlog/decisions`, коммиты маленькие однострочные по-английски, секреты только в secrets.toml инфраструктуры (путь — в `CLAUDE.local.md`), unit-тестов нет
-- [ ] #12 `CLAUDE.local.md` хранит то, что не должно попасть в публичный репозиторий: город, даты поездки, адреса домашней сети, мой Telegram ID
-- [x] #13 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
+- [x] #12 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
+- [x] #13 `CLAUDE.local.md` хранит то, что не должно попасть в публичный репозиторий: адреса домашней сети, мой Telegram ID, расшифровку обозначений `<server>`, `<infra>`, `<router-notes>`, `<wiki>` (город и даты не храним, решение владельца 2026-12-19)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -140,6 +144,12 @@ rustc в каталоге проекта — 1.100.1 через rust-toolchain.t
 Текст для вики (создать, когда TASK-2 сделает репозиторий): страница «Development» — «Build the web app: `cd web && bun install && bun run build`. Run the server: `cargo run`, it listens on port 8080, `SENTINELA_PORT` changes it. `GET /health` answers `{"status":"ok","version":"0.1.0"}`, every other path serves the web app. During UI work run `bun run dev` in web/: Vite serves the app on port 5173 and passes the API to port 8080. Build the image: `docker build -t sentinela .`. The image runs as user 10001, keeps its data in /data, and checks /health every 30 seconds.»
 <!-- SECTION:NOTES:END -->
 
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Каркас: axum с /health и встроенной сборкой Svelte 5, Dockerfile с ffmpeg и непривилегированным пользователем, FAA (плагин faa для проекта, слои по examples/rust-axum), CLAUDE.md с правилами и симлинк AGENTS.md, CLAUDE.local.md вне git. Проверено: cargo fmt/clippy, bun check/build, docker build и healthy-контейнер, curl /health = 200, CI на GitHub зелёный. Попутно: логи без цветовых кодов вне терминала.
+<!-- SECTION:FINAL_SUMMARY:END -->
+
 ## Questions & answers
 
 <!-- SECTION:QUESTIONS:BEGIN -->
@@ -149,9 +159,17 @@ Asked 2026-12-19T20:17:36Z by @claude
 
 > Для CLAUDE.local.md (критерий #12) не хватает города и дат поездки: назовите их, и я впишу. Telegram ID взят из TELEGRAM_CHAT_ID в secrets.toml — подтвердите, что это ваш личный ID.
 
+Answered 2026-12-19T22:20:45Z by @claude
+
+> Владелец 2026-12-19: город и даты не нужны, их не храним. TELEGRAM_CHAT_ID — его личный ID (подтверждено).
+
 ### Q2
 
 Asked 2026-12-19T20:17:36Z by @claude
 
 > backlog/ отслеживается git и станет публичным вместе с репозиторием, а в нём есть детали инфраструктуры: имя сервера и его тип (doc-2, TASK-5, TASK-6, TASK-12) и пути к соседним репозиториям в References задач. Варианты: а) оставить как есть — это не адреса и не секреты; б) обезличить записи через CLI (сервер → «сервер», пути → в CLAUDE.local.md); в) держать backlog/ вне публичного репозитория. Рекомендую б.
+
+Answered 2026-12-19T22:20:45Z by @claude
+
+> б) Владелец 2026-12-19: частные детали перенесены в CLAUDE.local.md, история переписана перед публикацией (TASK-2).
 <!-- SECTION:QUESTIONS:END -->
