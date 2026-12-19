@@ -21,24 +21,24 @@ impl Disarm {
         Self { db, delays, streams, metrics }
     }
 
-    pub fn run(&self, actor: Actor) -> Result<ArmingState, AppError> {
+    pub async fn run(&self, actor: Actor) -> Result<ArmingState, AppError> {
         let now = now_ms();
-        let (from, to) = self.db.run(|connection| {
-            let state = arming::read(connection)?;
-            let next = arming::next(&state, &Command::Disarm, now, &self.delays).map_err(|why| AppError::Conflict(why.into()))?;
-            let next = next.ok_or_else(|| AppError::Conflict("nothing to disarm".into()))?;
-            arming::update(connection, &next)?;
-            let entry = AuditEntry {
-                at: now,
-                actor,
-                action: "disarm",
-                from_mode: Some(state.mode.as_str()),
-                to_mode: Some(next.mode.as_str()),
-                detail: None,
-            };
-            audit::create(connection, &entry)?;
-            Ok::<_, AppError>((state, next))
-        })?;
+        let mut tx = self.db.begin().await?;
+        let state = arming::read(&mut tx).await?;
+        let next = arming::next(&state, &Command::Disarm, now, &self.delays).map_err(|why| AppError::Conflict(why.into()))?;
+        let next = next.ok_or_else(|| AppError::Conflict("nothing to disarm".into()))?;
+        arming::update(&mut tx, &next).await?;
+        let entry = AuditEntry {
+            at: now,
+            actor,
+            action: "disarm",
+            from_mode: Some(state.mode.as_str()),
+            to_mode: Some(next.mode.as_str()),
+            detail: None,
+        };
+        audit::create(&mut tx, &entry).await?;
+        tx.commit().await?;
+        let (from, to) = (state, next);
         self.metrics.add_transition(from.mode.as_str(), to.mode.as_str());
         tracing::info!(actor = actor.as_str(), from = from.mode.as_str(), "Disarmed");
         self.streams.stop(false);

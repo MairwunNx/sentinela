@@ -17,18 +17,18 @@ impl PauseAlerts {
         Self { db }
     }
 
-    pub fn run(&self, actor: Actor, minutes: u32) -> Result<ArmingState, AppError> {
+    pub async fn run(&self, actor: Actor, minutes: u32) -> Result<ArmingState, AppError> {
         if minutes > MAX_MINUTES {
             return Err(AppError::InvalidInput(format!("a pause lasts at most {MAX_MINUTES} minutes")));
         }
         let now = now_ms();
-        self.db.run(|connection| {
-            let mut state = arming::read(connection)?;
-            state.pause_until = (minutes > 0).then(|| now + i64::from(minutes) * 60_000);
-            arming::update(connection, &state)?;
-            let (action, detail) = if minutes > 0 { ("pause", Some(format!("{minutes} min"))) } else { ("resume", None) };
-            audit::create(connection, &AuditEntry { at: now, actor, action, from_mode: None, to_mode: None, detail })?;
-            Ok::<_, AppError>(state)
-        })
+        let mut tx = self.db.begin().await?;
+        let mut state = arming::read(&mut tx).await?;
+        state.pause_until = (minutes > 0).then(|| now + i64::from(minutes) * 60_000);
+        arming::update(&mut tx, &state).await?;
+        let (action, detail) = if minutes > 0 { ("pause", Some(format!("{minutes} min"))) } else { ("resume", None) };
+        audit::create(&mut tx, &AuditEntry { at: now, actor, action, from_mode: None, to_mode: None, detail }).await?;
+        tx.commit().await?;
+        Ok(state)
     }
 }

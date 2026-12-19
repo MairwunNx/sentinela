@@ -45,8 +45,12 @@ impl IntoResponse for AppError {
                 tracing::error!("The database failed: {error}");
                 StatusCode::INTERNAL_SERVER_ERROR
             }
+            AppError::Upstream(error) => {
+                tracing::error!("{error}");
+                StatusCode::BAD_GATEWAY
+            }
         };
-        let error = if status == StatusCode::INTERNAL_SERVER_ERROR { "internal error".to_owned() } else { self.to_string() };
+        let error = if status.is_server_error() { "internal error".to_owned() } else { self.to_string() };
         (status, Json(ErrorBody { error })).into_response()
     }
 }

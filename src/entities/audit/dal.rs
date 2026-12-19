@@ -1,11 +1,15 @@
-use rusqlite::Connection;
-
 use super::model::AuditEntry;
+use crate::shared::infra::db::Tx;
 
-pub fn create(connection: &Connection, entry: &AuditEntry) -> rusqlite::Result<()> {
-    connection.execute(
-        "INSERT INTO audit (at, actor, action, from_mode, to_mode, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        (entry.at, entry.actor.as_str(), entry.action, entry.from_mode, entry.to_mode, &entry.detail),
-    )?;
+pub async fn create(tx: &mut Tx, entry: &AuditEntry) -> sqlx::Result<()> {
+    tx.query("INSERT INTO audit (at, actor, action, from_mode, to_mode, detail) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(entry.at)
+        .bind(entry.actor.as_str())
+        .bind(entry.action)
+        .bind(entry.from_mode)
+        .bind(entry.to_mode)
+        .bind(entry.detail.clone())
+        .execute(tx.conn())
+        .await?;
     Ok(())
 }

@@ -1,5 +1,6 @@
 use crate::shared::infra::config::{CameraAccount, CameraConfig, CameraProfile};
 use crate::shared::lib::secret::Secret;
+use crate::shared::lib::url::percent_encode;
 
 /// A camera as the rest of Sentinela sees it: a name, the zones it watches, and where its streams are.
 #[derive(Debug, Clone)]
@@ -45,17 +46,8 @@ impl Camera {
 /// `user:password@` with both parts percent-encoded, or nothing without a user.
 fn user_info(user: Option<&str>, password: Option<&str>) -> String {
     match (user, password) {
-        (Some(user), Some(password)) => format!("{}:{}@", encode(user), encode(password)),
-        (Some(user), None) => format!("{}@", encode(user)),
+        (Some(user), Some(password)) => format!("{}:{}@", percent_encode(user), percent_encode(password)),
+        (Some(user), None) => format!("{}@", percent_encode(user)),
         (None, _) => String::new(),
     }
-}
-
-fn encode(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (byte as char).to_string(),
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
 }

@@ -3,19 +3,22 @@
 use crate::shared::infra::db::Migration;
 
 pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-19-segments",
-    sql: "CREATE TABLE segments (
-        id INTEGER PRIMARY KEY,
-        camera TEXT NOT NULL,
-        stream TEXT NOT NULL,
-        path TEXT NOT NULL UNIQUE,
-        started_at INTEGER NOT NULL,
-        duration_ms INTEGER NOT NULL,
-        bytes INTEGER NOT NULL,
-        sha256 TEXT NOT NULL,
-        prev_sha256 TEXT,
-        incident_id INTEGER REFERENCES incidents (id),
-        pinned_until INTEGER
-    );
-    CREATE INDEX segments_camera_started_at ON segments (camera, started_at);",
+    id: "2026-12-20-segments",
+    statements: &[
+        "CREATE TABLE segments (
+            id {id},
+            camera VARCHAR(64) NOT NULL,
+            stream VARCHAR(16) NOT NULL,
+            path VARCHAR(512) NOT NULL UNIQUE,
+            started_at BIGINT NOT NULL,
+            duration_ms BIGINT NOT NULL,
+            bytes BIGINT NOT NULL,
+            sha256 VARCHAR(64) NOT NULL,
+            prev_sha256 VARCHAR(64),
+            incident_id BIGINT,
+            pinned_until BIGINT,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id)
+        )",
+        "CREATE INDEX segments_camera_started_at ON segments (camera, started_at)",
+    ],
 }];

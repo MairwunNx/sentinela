@@ -1,5 +1,3 @@
-use rusqlite::Row;
-
 use crate::shared::infra::db::Migration;
 
 /// The guard's mode.
@@ -53,27 +51,21 @@ pub struct ArmingState {
 }
 
 impl ArmingState {
-    pub fn from_row(row: &Row) -> rusqlite::Result<Self> {
-        let mode: String = row.get("mode")?;
-        Ok(Self {
-            mode: Mode::parse(&mode).unwrap_or(Mode::Disarmed),
-            since: row.get("since")?,
-            deadline: row.get("deadline")?,
-            pause_until: row.get("pause_until")?,
-            trigger: row.get("trigger")?,
-        })
+    /// The state of a new database: off since `now`.
+    pub fn initial(now: i64) -> Self {
+        Self { mode: Mode::Disarmed, since: now, deadline: None, pause_until: None, trigger: None }
     }
 }
 
+/// The row itself comes at the first start, from the guard's resume.
 pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-19-arming",
-    sql: "CREATE TABLE arming (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        mode TEXT NOT NULL,
-        since INTEGER NOT NULL,
-        deadline INTEGER,
-        pause_until INTEGER,
-        trigger TEXT
-    );
-    INSERT INTO arming (id, mode, since) VALUES (1, 'DISARMED', CAST(unixepoch('subsec') * 1000 AS INTEGER));",
+    id: "2026-12-20-arming",
+    statements: &["CREATE TABLE arming (
+        id BIGINT PRIMARY KEY CHECK (id = 1),
+        mode VARCHAR(16) NOT NULL,
+        since BIGINT NOT NULL,
+        deadline BIGINT,
+        pause_until BIGINT,
+        cause TEXT
+    )"],
 }];

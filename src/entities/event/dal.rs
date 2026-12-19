@@ -1,11 +1,15 @@
-use rusqlite::Connection;
-
+use crate::shared::infra::db::Tx;
 use crate::shared::infra::events::Event;
 
-pub fn create(connection: &Connection, event: &Event) -> rusqlite::Result<i64> {
-    connection.execute(
-        "INSERT INTO events (at, source, camera, zone, kind, confidence) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        (event.at, &event.source, &event.camera, &event.zone, event.kind.as_str(), f64::from(event.confidence)),
-    )?;
-    Ok(connection.last_insert_rowid())
+pub async fn create(tx: &mut Tx, event: &Event) -> sqlx::Result<()> {
+    tx.query("INSERT INTO events (at, source, camera, zone, kind, confidence) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(event.at)
+        .bind(event.source.clone())
+        .bind(event.camera.clone())
+        .bind(event.zone.clone())
+        .bind(event.kind.as_str())
+        .bind(f64::from(event.confidence))
+        .execute(tx.conn())
+        .await?;
+    Ok(())
 }

@@ -14,10 +14,11 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::shared::infra::db::Backend;
 use crate::shared::lib::expand::expand;
 use crate::shared::lib::tree::{self, Step};
 
-pub use model::{CameraAccount, CameraConfig, CameraProfile, Config};
+pub use model::{CameraAccount, CameraConfig, CameraProfile, Config, Storage};
 
 /// The environment, as a map, so a load reads no global state.
 pub type Env = BTreeMap<String, String>;
@@ -31,13 +32,15 @@ pub fn environment() -> Env {
 pub const DEFAULT_PATHS: [&str; 2] = ["sentinela.toml", "/etc/sentinela/sentinela.toml"];
 
 /// Variables under their own names, each the same as a `SENTINELA__` one. `CAMERAS` is handled apart.
-const OWN_NAMES: [(&str, &str); 6] = [
+const OWN_NAMES: [(&str, &str); 8] = [
     ("SENTINELA_PORT", "server.port"),
     ("CAMERA_USER", "camera_account.user"),
     ("CAMERA_PASSWORD", "camera_account.password"),
     ("TELEGRAM_BOT_TOKEN", "telegram.bot_token"),
     ("AWS_ACCESS_KEY_ID", "storage.access_key_id"),
     ("AWS_SECRET_ACCESS_KEY", "storage.secret_access_key"),
+    ("DATABASE_URL", "database.url"),
+    ("DATABASE_PASSWORD", "database.password"),
 ];
 
 /// Why the start stops. The message names the field's path and never a secret's value.
@@ -399,12 +402,28 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     {
         return Err(format!("storage.bucket: {bucket:?} must be 3–63 characters"));
     }
-    for secret in
-        [&mut config.camera_account.password, &mut config.telegram.bot_token, &mut storage.access_key_id, &mut storage.secret_access_key]
-    {
+    for secret in [
+        &mut config.camera_account.password,
+        &mut config.telegram.bot_token,
+        &mut storage.access_key_id,
+        &mut storage.secret_access_key,
+        &mut config.database.password,
+    ] {
         *secret = secret.take().filter(|secret| !secret.expose().is_empty());
     }
     config.camera_account.user = config.camera_account.user.take().filter(|user| !user.is_empty());
+    let database = &mut config.database;
+    let url = database.url.take().map(|url| url.trim().to_owned()).filter(|url| !url.is_empty());
+    let url = url.unwrap_or_else(|| format!("sqlite://{}/sentinela.db", config.storage.data_dir.trim_end_matches('/')));
+    let backend = Backend::of(&url).ok_or("database.url: must start with sqlite://, postgres://, or mysql://")?;
+    if backend == Backend::Sqlite {
+        if database.password.is_some() {
+            warnings.push("database.password: SQLite has no password, so it's ignored".into());
+        }
+    } else if url_has_password(&url) && database.password.is_some() {
+        return Err("database.url: holds a password, and database.password gives another: keep one, in DATABASE_PASSWORD".into());
+    }
+    database.url = Some(url);
     let storage = &config.storage;
     let set = [storage.endpoint.is_some(), storage.bucket.is_some(), storage.access_key_id.is_some(), storage.secret_access_key.is_some()];
     if set.contains(&true) && set.contains(&false) {
@@ -428,6 +447,13 @@ fn is_log_filter(filter: &str) -> bool {
         }
         None => LEVELS.contains(&directive.to_ascii_lowercase().as_str()),
     })
+}
+
+/// `scheme://user:password@host…`.
+fn url_has_password(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else { return false };
+    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    authority.rfind('@').is_some_and(|at| authority[..at].contains(':'))
 }
 
 fn is_name(name: &str) -> bool {

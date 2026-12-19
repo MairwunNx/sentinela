@@ -25,6 +25,6 @@ pub async fn handle(
     request: Result<Json<PauseRequest>, JsonRejection>,
 ) -> Result<Json<PauseBody>, AppError> {
     let Json(request) = request.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let state = pause_alerts.run(Actor::Local, request.minutes)?;
+    let state = pause_alerts.run(Actor::Local, request.minutes).await?;
     Ok(Json(PauseBody { pause_until: state.pause_until }))
 }

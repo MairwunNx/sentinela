@@ -4,14 +4,16 @@
 use crate::shared::infra::db::Migration;
 
 pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-19-incidents",
-    sql: "CREATE TABLE incidents (
-        id INTEGER PRIMARY KEY,
-        opened_at INTEGER NOT NULL,
-        closed_at INTEGER,
-        severity TEXT NOT NULL,
-        status TEXT NOT NULL,
-        summary TEXT
-    );
-    CREATE INDEX incidents_opened_at ON incidents (opened_at);",
+    id: "2026-12-20-incidents",
+    statements: &[
+        "CREATE TABLE incidents (
+            id {id},
+            opened_at BIGINT NOT NULL,
+            closed_at BIGINT,
+            severity VARCHAR(16) NOT NULL,
+            status VARCHAR(16) NOT NULL,
+            summary TEXT
+        )",
+        "CREATE INDEX incidents_opened_at ON incidents (opened_at)",
+    ],
 }];

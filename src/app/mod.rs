@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
-use crate::features::{advance_mode, check_config, handle_event, show_config_schema};
+use crate::features::{advance_mode, check_config, handle_event, show_config_schema, snapshot_database};
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
 
@@ -60,14 +60,14 @@ fn serve(env: &config::Env) -> ExitCode {
 const STOP_BUDGET: Duration = Duration::from_secs(8);
 
 async fn run(config: Config) -> ExitCode {
-    let mut container = match container::Container::new(&config) {
+    let mut container = match container::Container::new(&config).await {
         Ok(container) => container,
         Err(error) => {
             tracing::error!("Sentinela can't start: {error}");
             return ExitCode::FAILURE;
         }
     };
-    match container.resume_guard.run() {
+    match container.resume_guard.run().await {
         Ok(resumed) => {
             if !resumed.clean_stop {
                 tracing::warn!("The last run didn't stop cleanly");
@@ -84,7 +84,7 @@ async fn run(config: Config) -> ExitCode {
         }
     }
     // Delays that ran out while the service was down end now, not a second later.
-    if let Err(error) = container.advance_mode.run() {
+    if let Err(error) = container.advance_mode.run().await {
         tracing::error!("Can't advance the guard's mode: {error}");
     }
 
@@ -93,6 +93,9 @@ async fn run(config: Config) -> ExitCode {
     let mut tasks = Vec::new();
     tasks.push(tokio::spawn(advance_mode::run(container.advance_mode.clone(), stopped.clone())));
     tasks.push(tokio::spawn(handle_event::run(container.handle_event.clone(), bus_out)));
+    if let Some(snapshot) = &container.snapshot_database {
+        tasks.push(tokio::spawn(snapshot_database::run(snapshot.clone(), stopped.clone())));
+    }
     for source in container.sources.drain(..) {
         tracing::info!(source = source.name(), "Source starts");
         tasks.push(tokio::spawn(source.run(bus.clone())));
@@ -161,7 +164,7 @@ async fn run(config: Config) -> ExitCode {
     for task in tasks {
         task.abort();
     }
-    if let Err(error) = container.stop_service.run() {
+    if let Err(error) = container.stop_service.run().await {
         tracing::error!("Can't record the stop: {error}");
     }
     tracing::info!(took_ms = started.elapsed().as_millis() as u64, "Sentinela stopped");

@@ -15,6 +15,6 @@ pub struct DisarmedBody {
 
 /// `POST /local/disarm`.
 pub async fn handle(State(disarm): State<Arc<Disarm>>) -> Result<Json<DisarmedBody>, AppError> {
-    let state = disarm.run(Actor::Local)?;
+    let state = disarm.run(Actor::Local).await?;
     Ok(Json(DisarmedBody { mode: state.mode.as_str() }))
 }

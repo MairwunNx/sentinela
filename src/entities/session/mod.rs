@@ -3,12 +3,12 @@
 use crate::shared::infra::db::Migration;
 
 pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-19-sessions",
-    sql: "CREATE TABLE sessions (
-        id TEXT PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        role TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL
-    );",
+    id: "2026-12-20-sessions",
+    statements: &["CREATE TABLE sessions (
+        id VARCHAR(128) PRIMARY KEY,
+        user_id BIGINT NOT NULL,
+        role VARCHAR(16) NOT NULL,
+        created_at BIGINT NOT NULL,
+        expires_at BIGINT NOT NULL
+    )"],
 }];

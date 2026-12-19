@@ -48,6 +48,7 @@ cd web && bun install && bun run build && cd ..
 cargo run                       # http://localhost:8080, SENTINELA_PORT changes the port
 curl localhost:8080/health      # {"status":"ok","version":"0.1.0"}
 cargo run -- config check       # every setting and where it comes from (sentinela.example.toml, the wiki's Configuration)
+scripts/db-smoke.sh target/debug/sentinela 'sqlite3 -tabs "$SMOKE_DATA/sentinela.db"'   # the core on a database (the wiki's Database)
 curl -X POST localhost:8080/local/arm   # /local/… answers only the machine itself: mode, arm, disarm, pause, events
 cd web && bun run dev           # Vite on :5173, the API proxied to :8080
 docker build -t sentinela .

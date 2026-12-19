@@ -6,11 +6,13 @@ pub enum AppError {
     /// The request clashes with the current state, such as arming twice. The app answers 409.
     Conflict(String),
     /// The database failed. The app answers 500.
-    Db(rusqlite::Error),
+    Db(sqlx::Error),
+    /// A service outside the process failed, such as the bucket. The app answers 502.
+    Upstream(String),
 }
 
-impl From<rusqlite::Error> for AppError {
-    fn from(error: rusqlite::Error) -> Self {
+impl From<sqlx::Error> for AppError {
+    fn from(error: sqlx::Error) -> Self {
         Self::Db(error)
     }
 }
@@ -20,6 +22,7 @@ impl std::fmt::Display for AppError {
         match self {
             Self::InvalidInput(message) | Self::Conflict(message) => f.write_str(message),
             Self::Db(error) => write!(f, "the database failed: {error}"),
+            Self::Upstream(message) => write!(f, "{message}"),
         }
     }
 }

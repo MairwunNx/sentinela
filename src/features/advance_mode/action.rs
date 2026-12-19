@@ -22,38 +22,40 @@ impl AdvanceMode {
         Self { db, delays, metrics, notifier }
     }
 
-    pub fn run(&self) -> Result<Option<ArmingState>, AppError> {
+    pub async fn run(&self) -> Result<Option<ArmingState>, AppError> {
         let now = now_ms();
-        let changed = self.db.run(|connection| {
-            let mut state = arming::read(connection)?;
-            if state.pause_until.is_some_and(|until| now >= until) {
-                state.pause_until = None;
-                arming::update(connection, &state)?;
-                let entry = AuditEntry {
-                    at: now,
-                    actor: Actor::System,
-                    action: "resume",
-                    from_mode: None,
-                    to_mode: None,
-                    detail: Some("the pause is over".into()),
-                };
-                audit::create(connection, &entry)?;
-            }
-            let Some(next) = arming::next(&state, &Command::Tick, now, &self.delays).ok().flatten() else { return Ok::<_, AppError>(None) };
-            arming::update(connection, &next)?;
-            let action = if state.mode == Mode::Arming { "exit-delay-over" } else { "entry-delay-over" };
+        let mut tx = self.db.begin().await?;
+        let mut state = arming::read(&mut tx).await?;
+        if state.pause_until.is_some_and(|until| now >= until) {
+            state.pause_until = None;
+            arming::update(&mut tx, &state).await?;
             let entry = AuditEntry {
                 at: now,
                 actor: Actor::System,
-                action,
-                from_mode: Some(state.mode.as_str()),
-                to_mode: Some(next.mode.as_str()),
-                detail: next.trigger.clone(),
+                action: "resume",
+                from_mode: None,
+                to_mode: None,
+                detail: Some("the pause is over".into()),
             };
-            audit::create(connection, &entry)?;
-            Ok(Some((state, next)))
-        })?;
-        let Some((from, to)) = changed else { return Ok(None) };
+            audit::create(&mut tx, &entry).await?;
+        }
+        let Some(next) = arming::next(&state, &Command::Tick, now, &self.delays).ok().flatten() else {
+            tx.commit().await?;
+            return Ok(None);
+        };
+        arming::update(&mut tx, &next).await?;
+        let action = if state.mode == Mode::Arming { "exit-delay-over" } else { "entry-delay-over" };
+        let entry = AuditEntry {
+            at: now,
+            actor: Actor::System,
+            action,
+            from_mode: Some(state.mode.as_str()),
+            to_mode: Some(next.mode.as_str()),
+            detail: next.trigger.clone(),
+        };
+        audit::create(&mut tx, &entry).await?;
+        tx.commit().await?;
+        let (from, to) = (state, next);
         self.metrics.add_transition(from.mode.as_str(), to.mode.as_str());
         tracing::info!(from = from.mode.as_str(), to = to.mode.as_str(), "The delay is over");
         let text = match to.mode {

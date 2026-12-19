@@ -153,6 +153,46 @@
         }
       ]
     },
+    "Database": {
+      "additionalProperties": false,
+      "description": "The database of modes, the journal, events, and incidents. SQLite in `storage.data_dir` by default, PostgreSQL or\nMySQL for a database you already run.",
+      "properties": {
+        "password": {
+          "default": null,
+          "description": "The password of PostgreSQL or MySQL. Keep it in `DATABASE_PASSWORD` rather than in the file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "snapshot_hours": {
+          "default": 6.0,
+          "description": "Hours between snapshots of a SQLite database to the bucket of `[storage]`, under `snapshots/`. 0 turns\nthem off. PostgreSQL and MySQL keep their own backups.",
+          "format": "double",
+          "maximum": 720,
+          "minimum": 0,
+          "type": "number"
+        },
+        "snapshot_keep": {
+          "default": 28,
+          "description": "How many snapshots the bucket keeps. Older ones go.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "default": null,
+          "description": "`sqlite://data/sentinela.db`, `postgres://user@host:5432/name`, or `mysql://user@host:3306/name`. Empty\nmeans `sentinela.db` in `storage.data_dir`. `DATABASE_URL` sets it too. Keep the password out of it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Log": {
       "additionalProperties": false,
       "description": "The log on stdout.",
@@ -383,6 +423,15 @@
         "$ref": "#/$defs/CameraConfig"
       },
       "type": "array"
+    },
+    "database": {
+      "$ref": "#/$defs/Database",
+      "default": {
+        "password": null,
+        "snapshot_hours": 6.0,
+        "snapshot_keep": 28,
+        "url": null
+      }
     },
     "log": {
       "$ref": "#/$defs/Log",

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::entities::arming::{self, Command, Delays, Mode};
+use crate::entities::arming::{self, ArmingState, Command, Delays, Mode};
 use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::event;
 use crate::shared::infra::db::Db;
@@ -24,33 +24,10 @@ impl HandleEvent {
         Self { db, delays, metrics, notifier }
     }
 
-    pub fn run(&self, event: Event) -> Result<(), AppError> {
+    pub async fn run(&self, event: Event) -> Result<(), AppError> {
         self.metrics.add_event(event.kind.as_str());
         let now = now_ms();
-        let changed = self.db.run(|connection| {
-            let state = arming::read(connection)?;
-            if !state.mode.guards() {
-                return Ok::<_, AppError>(None);
-            }
-            event::create(connection, &event)?;
-            // A person or an opened door is an intrusion. Motion and sound alone wait for the incidents (TASK-13).
-            if !matches!(event.kind, EventKind::Person | EventKind::Contact) {
-                return Ok(None);
-            }
-            let command = Command::Intrusion { camera: event.camera.clone(), zone: event.zone.clone() };
-            let Some(next) = arming::next(&state, &command, now, &self.delays).ok().flatten() else { return Ok(None) };
-            arming::update(connection, &next)?;
-            let entry = AuditEntry {
-                at: now,
-                actor: Actor::System,
-                action: "intrusion",
-                from_mode: Some(state.mode.as_str()),
-                to_mode: Some(next.mode.as_str()),
-                detail: Some(format!("{} from {}", event.kind.as_str(), event.source)),
-            };
-            audit::create(connection, &entry)?;
-            Ok(Some((state, next)))
-        })?;
+        let changed = self.intrude(&event, now).await?;
         let Some((from, to)) = changed else {
             tracing::info!(source = %event.source, kind = event.kind.as_str(), camera = event.camera.as_deref().unwrap_or("-"), "Event");
             return Ok(());
@@ -69,5 +46,38 @@ impl HandleEvent {
             self.notifier.send(Notification { text, urgent: to.mode == Mode::Alarm });
         }
         Ok(())
+    }
+
+    /// Keeps the event while guarded and moves the mode on an intrusion: the change, if any.
+    async fn intrude(&self, event: &Event, now: i64) -> Result<Option<(ArmingState, ArmingState)>, AppError> {
+        let mut tx = self.db.begin().await?;
+        let state = arming::read(&mut tx).await?;
+        if !state.mode.guards() {
+            tx.commit().await?;
+            return Ok(None);
+        }
+        event::create(&mut tx, event).await?;
+        // A person or an opened door is an intrusion. Motion and sound alone wait for the incidents (TASK-13).
+        if !matches!(event.kind, EventKind::Person | EventKind::Contact) {
+            tx.commit().await?;
+            return Ok(None);
+        }
+        let command = Command::Intrusion { camera: event.camera.clone(), zone: event.zone.clone() };
+        let Some(next) = arming::next(&state, &command, now, &self.delays).ok().flatten() else {
+            tx.commit().await?;
+            return Ok(None);
+        };
+        arming::update(&mut tx, &next).await?;
+        let entry = AuditEntry {
+            at: now,
+            actor: Actor::System,
+            action: "intrusion",
+            from_mode: Some(state.mode.as_str()),
+            to_mode: Some(next.mode.as_str()),
+            detail: Some(format!("{} from {}", event.kind.as_str(), event.source)),
+        };
+        audit::create(&mut tx, &entry).await?;
+        tx.commit().await?;
+        Ok(Some((state, next)))
     }
 }

@@ -14,6 +14,7 @@ pub struct Config {
     pub metrics: Metrics,
     pub log: Log,
     pub storage: Storage,
+    pub database: Database,
     pub arming: Arming,
     pub recording: Recording,
     pub camera_account: CameraAccount,
@@ -107,6 +108,31 @@ impl Default for Storage {
             incident_retention_days: 90,
             upload_queue_gb: 5.0,
         }
+    }
+}
+
+/// The database of modes, the journal, events, and incidents. SQLite in `storage.data_dir` by default, PostgreSQL or
+/// MySQL for a database you already run.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Database {
+    /// `sqlite://data/sentinela.db`, `postgres://user@host:5432/name`, or `mysql://user@host:3306/name`. Empty
+    /// means `sentinela.db` in `storage.data_dir`. `DATABASE_URL` sets it too. Keep the password out of it.
+    pub url: Option<String>,
+    /// The password of PostgreSQL or MySQL. Keep it in `DATABASE_PASSWORD` rather than in the file.
+    pub password: Option<Secret>,
+    /// Hours between snapshots of a SQLite database to the bucket of `[storage]`, under `snapshots/`. 0 turns
+    /// them off. PostgreSQL and MySQL keep their own backups.
+    #[schemars(range(min = 0, max = 720))]
+    pub snapshot_hours: f64,
+    /// How many snapshots the bucket keeps. Older ones go.
+    #[schemars(range(min = 1, max = 1000))]
+    pub snapshot_keep: u32,
+}
+
+impl Default for Database {
+    fn default() -> Self {
+        Self { url: None, password: None, snapshot_hours: 6.0, snapshot_keep: 28 }
     }
 }
 

@@ -9,6 +9,7 @@ web/.svelte-kit/
 # Local data and settings of a development run
 /data/
 /sentinela.toml
+deploy/sentinela.toml
 
 *.log
 .DS_Store

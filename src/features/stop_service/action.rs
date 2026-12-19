@@ -20,22 +20,17 @@ impl StopService {
         Self { db, streams }
     }
 
-    pub fn run(&self) -> Result<(), AppError> {
+    pub async fn run(&self) -> Result<(), AppError> {
         self.streams.stop(true);
         let now = now_ms();
-        self.db.run(|connection| {
-            let state = arming::read(connection)?;
-            service_state::upsert(connection, "stopped_at", &now.to_string())?;
-            let entry = AuditEntry {
-                at: now,
-                actor: Actor::System,
-                action: "stop",
-                from_mode: Some(state.mode.as_str()),
-                to_mode: None,
-                detail: None,
-            };
-            audit::create(connection, &entry)?;
-            Ok::<_, AppError>(())
-        })
+        let mut tx = self.db.begin().await?;
+        let state = arming::read(&mut tx).await?;
+        service_state::upsert(&mut tx, "stopped_at", &now.to_string()).await?;
+        let entry =
+            AuditEntry { at: now, actor: Actor::System, action: "stop", from_mode: Some(state.mode.as_str()), to_mode: None, detail: None };
+        audit::create(&mut tx, &entry).await?;
+        tx.commit().await?;
+        self.db.close().await;
+        Ok(())
     }
 }

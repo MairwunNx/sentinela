@@ -35,6 +35,14 @@ budget_gb = 30                  # 1–100000: the bucket's space for recordings.
 incident_retention_days = 90    # 1–3650
 upload_queue_gb = 5             # 0.1–1000: the server's disk for segments while the bucket is out of reach
 
+# The database: modes, the journal, events, incidents. SQLite needs nothing: the file sentinela.db in data_dir, on
+# the server's own disk, never on a network share or in S3. A database you already run works too.
+[database]
+# url = "postgres://sentinela@db.example.com:5432/sentinela"  # or mysql://…, DATABASE_URL sets it too
+# password: DATABASE_PASSWORD, never in the file
+snapshot_hours = 6   # 0–720: SQLite only, a copy to the bucket under snapshots/. 0 turns it off
+snapshot_keep = 28   # 1–1000: the bucket keeps this many, a week at 6 hours
+
 [arming]
 exit_delay_seconds = 60   # 0–600: time to leave after you arm
 entry_delay_seconds = 30  # 0–300: time to disarm after motion in an entry zone

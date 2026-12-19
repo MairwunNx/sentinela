@@ -43,6 +43,54 @@ jobs:
       - name: Check sentinela.schema.json
         run: ./target/debug/sentinela config schema | diff -u sentinela.schema.json -
 
+  # The core on each database it supports: migrations, modes, the journal, events, and a restart in ARMED.
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19.0-trixie
+        env:
+          POSTGRES_USER: sentinela
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sentinela
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinela -d sentinela" --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql:
+        image: mysql:9.7.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root
+          MYSQL_USER: sentinela
+          MYSQL_PASSWORD: ci-only
+          MYSQL_DATABASE: sentinela
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u sentinela -pci-only" --health-interval 2s --health-timeout 5s --health-retries 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked
+      - name: Install the SQLite shell
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends sqlite3
+      - name: SQLite
+        run: scripts/db-smoke.sh target/debug/sentinela 'sqlite3 -tabs "$SMOKE_DATA/sentinela.db"'
+      - name: PostgreSQL
+        env:
+          DATABASE_URL: postgres://sentinela@127.0.0.1:5432/sentinela
+          DATABASE_PASSWORD: ci-only
+          PGPASSWORD: ci-only
+        run: scripts/db-smoke.sh target/debug/sentinela 'psql -h 127.0.0.1 -U sentinela -d sentinela -tA -F "$(printf "\t")"'
+      - name: MySQL
+        env:
+          DATABASE_URL: mysql://sentinela@127.0.0.1:3306/sentinela
+          DATABASE_PASSWORD: ci-only
+          MYSQL_PWD: ci-only
+        run: scripts/db-smoke.sh target/debug/sentinela 'mysql -h 127.0.0.1 -u sentinela -N -B sentinela'
+
   image:
     runs-on: ubuntu-latest
     steps:

@@ -12,7 +12,10 @@ impl ShowMode {
         Self { db }
     }
 
-    pub fn run(&self) -> Result<ArmingState, AppError> {
-        self.db.run(|connection| Ok(arming::read(connection)?))
+    pub async fn run(&self) -> Result<ArmingState, AppError> {
+        let mut tx = self.db.begin().await?;
+        let state = arming::read(&mut tx).await?;
+        tx.commit().await?;
+        Ok(state)
     }
 }

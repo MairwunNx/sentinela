@@ -32,31 +32,38 @@ impl ResumeGuard {
         Self { db, version, streams, metrics, notifier }
     }
 
-    pub fn run(&self) -> Result<Resumed, AppError> {
+    pub async fn run(&self) -> Result<Resumed, AppError> {
         let now = now_ms();
-        let resumed = self.db.run(|connection| {
-            let state = arming::read(connection)?;
-            let previous_version = service_state::read(connection, "version")?;
-            let first_run = previous_version.is_none();
-            let clean_stop = first_run || service_state::read(connection, "stopped_at")?.is_some();
-            service_state::upsert(connection, "version", self.version)?;
-            service_state::delete(connection, "stopped_at")?;
-            let detail = match &previous_version {
-                Some(previous) if previous != self.version => format!("version {previous} → {}", self.version),
-                _ => format!("version {}", self.version),
-            };
-            let detail = if clean_stop { detail } else { format!("{detail}, the last run didn't stop cleanly") };
-            let entry = AuditEntry {
-                at: now,
-                actor: Actor::System,
-                action: "start",
-                from_mode: None,
-                to_mode: Some(state.mode.as_str()),
-                detail: Some(detail),
-            };
-            audit::create(connection, &entry)?;
-            Ok::<_, AppError>(Resumed { state, previous_version, clean_stop })
-        })?;
+        let mut tx = self.db.begin().await?;
+        let state = match arming::find(&mut tx).await? {
+            Some(state) => state,
+            None => {
+                let state = ArmingState::initial(now);
+                arming::create(&mut tx, &state).await?;
+                state
+            }
+        };
+        let previous_version = service_state::read(&mut tx, "version").await?;
+        let first_run = previous_version.is_none();
+        let clean_stop = first_run || service_state::read(&mut tx, "stopped_at").await?.is_some();
+        service_state::upsert(&mut tx, "version", self.version).await?;
+        service_state::delete(&mut tx, "stopped_at").await?;
+        let detail = match &previous_version {
+            Some(previous) if previous != self.version => format!("version {previous} → {}", self.version),
+            _ => format!("version {}", self.version),
+        };
+        let detail = if clean_stop { detail } else { format!("{detail}, the last run didn't stop cleanly") };
+        let entry = AuditEntry {
+            at: now,
+            actor: Actor::System,
+            action: "start",
+            from_mode: None,
+            to_mode: Some(state.mode.as_str()),
+            detail: Some(detail),
+        };
+        audit::create(&mut tx, &entry).await?;
+        tx.commit().await?;
+        let resumed = Resumed { state, previous_version, clean_stop };
         self.metrics.set_mode(resumed.state.mode.as_str());
         if resumed.state.mode.guards() {
             self.streams.start();

@@ -11,7 +11,7 @@ pub async fn run(advance_mode: Arc<AdvanceMode>, mut stop: watch::Receiver<bool>
     loop {
         tokio::select! {
             _ = interval.tick() => {
-                if let Err(error) = advance_mode.run() {
+                if let Err(error) = advance_mode.run().await {
                     tracing::error!("Can't advance the guard's mode: {error}");
                 }
             }

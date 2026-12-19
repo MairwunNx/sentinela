@@ -10,4 +10,5 @@ pub mod resume_guard;
 pub mod serve_metrics;
 pub mod show_config_schema;
 pub mod show_mode;
+pub mod snapshot_database;
 pub mod stop_service;

@@ -1,6 +1,7 @@
-# Sentinela's tunnel end on a server: WireGuard and go2rtc in one network namespace. Your router dials in as a
-# WireGuard client, so you open no port at home. Only these two services see your home network, and only the
-# WireGuard port is published. go2rtc is the cameras' only client: cheap cameras hold just a few sessions.
+# Sentinela on a server: the service itself, and the tunnel end, WireGuard and go2rtc in one network namespace. Your
+# router dials in as a WireGuard client, so you open no port at home. Only wg and go2rtc see your home network, and
+# only the WireGuard port is published to the world. go2rtc is the cameras' only client: cheap cameras hold just a
+# few sessions.
 #
 # Put the values in a .env file beside this one, copy go2rtc.example.yaml to go2rtc.yaml, then: docker compose up -d
 #   WG_PRIVATE_KEY        the server's key: wg genkey
@@ -8,6 +9,9 @@
 #   WG_PEER_ADDRESS       the router's tunnel address, 10.77.0.2/32 by default
 #   CAMERAS               your cameras as name=address pairs: CAMERAS=hallway=192.168.1.20,garden=192.168.1.21
 #   CAMERA_USER, CAMERA_PASSWORD   the cameras' local RTSP account
+#   TELEGRAM_BOT_TOKEN    the bot's token from @BotFather
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the bucket's keys, with the bucket itself in sentinela.toml
+#   DATABASE_URL, DATABASE_PASSWORD   only for PostgreSQL or MySQL: without them the database is SQLite on the volume
 # Pick a tunnel subnet (WG_ADDRESS) that neither your home network nor any Docker network on the server uses.
 #
 # CAMERAS is the one place to add or drop a camera. The tunnel lets exactly these addresses through, and go2rtc
@@ -93,3 +97,38 @@ services:
         exec go2rtc -config /config/go2rtc.yaml -config "$$streams"
     volumes:
       - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+
+  sentinela:
+    # Built from this repository: docker compose build.
+    build: ..
+    restart: unless-stopped
+    mem_limit: 256m
+    # SIGTERM first: Sentinela closes what it records and notes a clean stop well within these seconds.
+    stop_grace_period: 10s
+    environment:
+      CAMERA_USER: ${CAMERA_USER:?}
+      CAMERA_PASSWORD: ${CAMERA_PASSWORD:?}
+      CAMERAS: ${CAMERAS:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
+    # Your settings: copy sentinela.example.toml to sentinela.toml beside this file.
+    configs:
+      - source: sentinela
+        target: /etc/sentinela/sentinela.toml
+    # /data holds the SQLite database. Keep it on a local disk: never NFS, SMB, or an S3 mount, where SQLite's
+    # locks don't hold. Snapshots go to the bucket on their own.
+    volumes:
+      - sentinela-data:/data
+    # Your reverse proxy takes it from here. Never publish 9464: the metrics show whether anyone is home.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+configs:
+  sentinela:
+    file: ./sentinela.toml
+
+volumes:
+  sentinela-data:

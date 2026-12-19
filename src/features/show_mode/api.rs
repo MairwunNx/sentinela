@@ -18,7 +18,7 @@ pub struct ModeBody {
 
 /// `GET /local/mode`.
 pub async fn handle(State(show_mode): State<Arc<ShowMode>>) -> Result<Json<ModeBody>, AppError> {
-    let state = show_mode.run()?;
+    let state = show_mode.run().await?;
     Ok(Json(ModeBody {
         mode: state.mode.as_str(),
         since: state.since,

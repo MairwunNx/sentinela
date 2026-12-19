@@ -29,7 +29,7 @@ impl Actor {
 pub struct AuditEntry {
     pub at: i64,
     pub actor: Actor,
-    /// `arm`, `disarm`, `pause`, `resume`, `exit-delay-over`, `intrusion`, `entry-delay-over`, `start`, `stop`.
+    /// `arm`, `disarm`, `pause`, `resume`, `triggers`, `exit-delay-over`, `intrusion`, `entry-delay-over`, `start`, `stop`.
     pub action: &'static str,
     pub from_mode: Option<&'static str>,
     pub to_mode: Option<&'static str>,
@@ -37,15 +37,17 @@ pub struct AuditEntry {
 }
 
 pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-19-audit",
-    sql: "CREATE TABLE audit (
-        id INTEGER PRIMARY KEY,
-        at INTEGER NOT NULL,
-        actor TEXT NOT NULL,
-        action TEXT NOT NULL,
-        from_mode TEXT,
-        to_mode TEXT,
-        detail TEXT
-    );
-    CREATE INDEX audit_at ON audit (at);",
+    id: "2026-12-20-audit",
+    statements: &[
+        "CREATE TABLE audit (
+            id {id},
+            at BIGINT NOT NULL,
+            actor VARCHAR(16) NOT NULL,
+            action VARCHAR(32) NOT NULL,
+            from_mode VARCHAR(16),
+            to_mode VARCHAR(16),
+            detail TEXT
+        )",
+        "CREATE INDEX audit_at ON audit (at)",
+    ],
 }];
