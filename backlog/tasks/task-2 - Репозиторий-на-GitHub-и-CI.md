@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T22:07:15Z'
+updated_date: '2026-12-19T22:07:48Z'
 field_updated_at:
   status: '2026-12-19T22:02:00.363Z'
   assignee: '2026-12-19T22:02:00.363Z'
-  content: '2026-12-19T22:07:15.561Z'
+  content: '2026-12-19T22:07:48.090Z'
 labels:
   - repo
   - ci
@@ -77,6 +77,8 @@ workflow_history:
 2026-12-19: .github/workflows/ci.yml по образцу coinbeat. На push, pull_request и workflow_dispatch, permissions: contents: read, concurrency с cancel-in-progress. Job check: Bun 1.5.0 (как в Dockerfile), bun install --frozen-lockfile, bun run check и bun run build в web/ (сервер встраивает web/dist, поэтому веб собирается первым), rustup toolchain install по rust-toolchain.toml, Swatinem/rust-cache, cargo fmt --check, cargo clippy --all-targets --locked -- -D warnings, cargo build --locked. Job image: buildx, build-push-action с load и кешем gha, smoke: docker run и до 30 попыток curl /health с проверкой "status":"ok".
 Версии действий — последние мажорные по gh api repos/<action>/releases/latest (2026-12-19): actions/checkout v7.0.1 → @v7, oven-sh/setup-bun v2.2.0 → @v2, Swatinem/rust-cache v2.9.3 → @v2, docker/setup-buildx-action v4.4.1 → @v4, docker/build-push-action v7.4.0 → @v7.
 Проверено локально: те же команды — bun install/check (0 ошибок, 0 предупреждений)/build, cargo fmt --check, clippy -D warnings, cargo build --locked — проходят; docker build . и docker run с curl /health → {"status":"ok","version":"0.1.0"}. YAML разобран Bun.YAML: jobs check (10 шагов) и image (4 шага), триггеры push, pull_request, workflow_dispatch. actionlint локально не запущен: установки нет, а скачивание через go run заблокировал автоматический режим. Сам workflow на GitHub ещё не запускался — критерии #2 и #3 отметить после первого зелёного прогона.
+
+2026-12-19: вики подготовлена локально в <wiki> (git init, ветка master, как у вики GitHub, remote нет, не запушено): Home, _Sidebar, Development (из заметок TASK-1 плюс проверки перед коммитом и CI), Tunnel (из заметок TASK-5, под список CAMERAS: имена, два потока на камеру, выключенная камера, ошибка в списке), Telegram sign-in for agents (из заметок TASK-28). Частных деталей нет (grep). После создания репозитория: включить вики, создать первую страницу в веб-интерфейсе, затем git remote add origin https://github.com/MairwunNx/sentinela.wiki.git и git push --force -u origin master.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
