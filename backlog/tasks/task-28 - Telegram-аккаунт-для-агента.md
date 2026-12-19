@@ -1,12 +1,15 @@
 ---
 id: TASK-28
 title: Telegram-аккаунт для агента
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:54:05Z'
-updated_date: '2026-12-19T19:59:25Z'
+updated_date: '2026-12-19T20:13:04Z'
 field_updated_at:
-  content: '2026-12-19T19:59:25.660Z'
+  status: '2026-12-19T20:09:57.575Z'
+  assignee: '2026-12-19T20:09:57.575Z'
+  content: '2026-12-19T20:13:04.879Z'
 labels:
   - telegram
   - tooling
@@ -24,6 +27,9 @@ ordinal: 9600
 workflow_history:
   - at: '2026-12-19T19:54:05Z'
     status: To Do
+  - at: '2026-12-19T20:09:57Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -44,3 +50,48 @@ workflow_history:
 - [ ] #4 Проверено: агент отправил боту сообщение и прочитал ответ
 - [ ] #5 `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` уже лежат в `[telegram]` файла `secrets.toml` (2026-12-19), сессию генерирует `uv run telegram-mcp-generate-session`, вход я делаю сам по команде, которую даёт агент
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Найти последний тег chigwell/telegram-mcp и прочитать код на этом теге: точки входа, что делает generate-session, на каком адресе слушает HTTP-режим, какие переменные окружения читает.
+2. Поставить из git с закреплённым тегом через `uv tool install`, не с PyPI.
+3. Проверить по наличию ключей, что `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` лежат в `[telegram]` secrets.toml, разослать их `scripts/secrets.py local`.
+4. Подготовить одну команду входа: вход кодом telegram-mcp, строка сессии сразу уходит в secrets.toml и Keychain, на экран не попадает.
+5. Подготовить `claude mcp add --scope local`: секреты из Keychain, чужие переменные окружения отрезаны, доступ только к разрешённым чатам.
+6. Владелец входит сам и подключает сервер, затем согласует имя и username бота, агент создаёт бота у @BotFather, токен — в secrets.toml без вывода.
+7. Проверить: агент написал боту и прочитал ответ.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Исследование 2026-12-19:
+- Последний релиз chigwell/telegram-mcp — v3.5.36 (2026-12-19), аннотированный тег указывает на коммит c31a75a2ecb6f1f8158bcdec123a2fc76fce5a3f. Код на теге прочитан.
+- Точки входа (pyproject): `telegram-mcp` → main:main, `telegram-mcp-generate-session` → session_string_generator:main, `telegram-mcp-migrate-session`. `install_guard` отказывается запускаться, если пакет поставлен не из git или файла: защита от чужого `telegram-mcp` на PyPI.
+- `generate-session` входит по QR (2FA через getpass) или по телефону и коду и **печатает строку сессии в stdout**, затем предлагает дописать её в `.env`. Поэтому напрямую его не запускаем: вспомогательный скрипт вызывает те же функции входа (`_qr_login`, `_phone_login`) и пишет строку только в secrets.toml.
+- HTTP-режим (`MCP_TRANSPORT=http|sse`) по умолчанию слушает 127.0.0.1:8765 (`MCP_HOST`/`MCP_PORT`), защита от DNS rebinding включена всегда, Host/Origin — только localhost. Мы используем stdio, порт не открывается.
+- Читает: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION_STRING` (а также `_<LABEL>`, `TELEGRAM_SESSION_STRINGS`, `TELEGRAM_SESSION_NAME`), `TELEGRAM_ALLOWED_CHAT_IDS`/`TELEGRAM_BLOCKED_CHAT_IDS`, `TELEGRAM_EXPOSED_TOOLS`, `TELEGRAM_DEVICE_MODEL` и др., `.env` из текущего каталога или `TELEGRAM_ENV_FILE`. Внешние адреса кроме Telegram — только API транскрибации (OpenAI/Groq), выключены без ключей.
+- Установлено: `uv tool install --python 3.13 "git+https://github.com/chigwell/telegram-mcp@v3.5.36"` → telegram-mcp 3.5.36 из коммита c31a75a, Telethon 1.46.0, бинарники в ~/.local/bin. `assert_safe_distribution()` проходит.
+- В `[telegram]` secrets.toml есть `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` (проверено по ключам, значения не выводились). В рабочей копии они ещё не закоммичены, рядом незакоммиченные правки владельца в других секциях. `scripts/secrets.py local` выполнен: оба ключа в Keychain и ~/.secrets/cloud.env.
+- Имя `TELEGRAM_BOT_TOKEN` уже занято ботом алертов платформы. Токен бота sentinela по образцу соседей — `SENTINELA_TELEGRAM_BOT_TOKEN` в новой секции `[sentinela]`.
+- Скрипт входа: временный файл агента, теперь `scripts/telegram_session.py` (тогда вне репозитория, путь к infrastructure — параметр). Запуск: `"$(uv tool dir)/telegram-mcp/bin/python" -I <скрипт>`. Проверено без входа: импорты, install_guard, запись в копию TOML без затирания соседних секций.
+- Команда подключения MCP подготовлена (scratchpad/task-28/mcp-add.sh): `env -i` отрезает остальные секреты из окружения Claude Code, три значения берутся из Keychain внутри процесса (не в argv), `TELEGRAM_ALLOWED_CHAT_IDS=BotFather` (после создания бота добавить его username), `TELEGRAM_DEVICE_MODEL="Claude Code (sentinela)"` для «Устройств». Самому агенту auto mode запретил выполнить `claude mcp add`: команду выполняет владелец.
+- Вики: поведение, конфиг и установка sentinela не менялись, страница не нужна.
+<!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-19T20:13:04Z by @claude
+
+> Имя и username бота (AC#3). Варианты: а) «Sentinela» / @sentinela_home_bot; б) «Sentinela — охрана дома» / @sentinela_guard_bot; в) «Sentinela Dev» / @sentinela_dev_bot (отдельный тестовый бот, боевой позже). Рекомендую а), если username свободен, иначе б). Проверю свободность при создании.
+
+### Q2
+
+Asked 2026-12-19T20:13:04Z by @claude
+
+> Где хранить скрипт входа telegram_session.py (сейчас в scratchpad, может стереться при перезагрузке)? Варианты: а) оставить разовым, пересоздать при повторном входе; б) <infra>/scripts (но там правило «только stdlib», а скрипту нужен Telethon из окружения telegram-mcp); в) scripts/ в sentinela (публичный, без секретов). Рекомендую а): вход нужен редко.
+<!-- SECTION:QUESTIONS:END -->
