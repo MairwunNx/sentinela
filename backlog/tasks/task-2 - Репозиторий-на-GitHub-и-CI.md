@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T22:07:48Z'
+updated_date: '2026-12-19T22:10:24Z'
 field_updated_at:
   status: '2026-12-19T22:02:00.363Z'
   assignee: '2026-12-19T22:02:00.363Z'
-  content: '2026-12-19T22:07:48.090Z'
+  content: '2026-12-19T22:10:24.686Z'
 labels:
   - repo
   - ci
@@ -40,6 +40,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T22:07:08Z'
     checked: {ac: [4]}
+  - at: '2026-12-19T22:10:24Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -52,7 +54,7 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Репозиторий создан публичным после моего подтверждения, с описанием и темами, `main` запушен
+- [x] #1 Репозиторий создан публичным после моего подтверждения, с описанием и темами, `main` запушен
 - [ ] #2 `ci.yml` на push, pull_request и workflow_dispatch: `cargo fmt --check`, `cargo clippy -D warnings`, сборка, `bun run check` и `bun run build` в `web/`
 - [ ] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
 - [x] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
@@ -79,6 +81,8 @@ workflow_history:
 Проверено локально: те же команды — bun install/check (0 ошибок, 0 предупреждений)/build, cargo fmt --check, clippy -D warnings, cargo build --locked — проходят; docker build . и docker run с curl /health → {"status":"ok","version":"0.1.0"}. YAML разобран Bun.YAML: jobs check (10 шагов) и image (4 шага), триггеры push, pull_request, workflow_dispatch. actionlint локально не запущен: установки нет, а скачивание через go run заблокировал автоматический режим. Сам workflow на GitHub ещё не запускался — критерии #2 и #3 отметить после первого зелёного прогона.
 
 2026-12-19: вики подготовлена локально в <wiki> (git init, ветка master, как у вики GitHub, remote нет, не запушено): Home, _Sidebar, Development (из заметок TASK-1 плюс проверки перед коммитом и CI), Tunnel (из заметок TASK-5, под список CAMERAS: имена, два потока на камеру, выключенная камера, ошибка в списке), Telegram sign-in for agents (из заметок TASK-28). Частных деталей нет (grep). После создания репозитория: включить вики, создать первую страницу в веб-интерфейсе, затем git remote add origin https://github.com/MairwunNx/sentinela.wiki.git и git push --force -u origin master.
+
+2026-12-19, публикация (владелец разрешил переписать историю, создать публичный репозиторий и запушить): резервная копия — git bundle во временной папке агента, старый HEAD 991b83b, дерево 9679489. git filter-repo 2.47.0 --replace-text по списку замен из 41 правила. Проверка: все 41 старая строка, а также домашние адреса, MAC камер, Telegram ID и путь временной папки дают 0 совпадений в git log -p --all; коммитов 28 до и после, сообщения и авторы совпадают (shasum), дерево HEAD не изменилось (9679489), игнорируемые файлы (CLAUDE.local.md, target/, web/node_modules) не тронуты. Новый HEAD 77f76a3. Создан https://github.com/MairwunNx/sentinela: публичный, с описанием и 10 темами, вики включена, main запушен, первый прогон CI запущен (run 50546079881). Пуш вики отклонён: GitHub создаёт репозиторий вики только после первой страницы. Владельцу: открыть https://github.com/MairwunNx/sentinela/wiki/_new, сохранить любую страницу, затем агент выполнит git push --force -u origin master в <wiki> (remote уже добавлен).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -105,4 +109,8 @@ Asked 2026-12-19T22:07:15Z by @claude
 Asked 2026-12-19T22:07:15Z by @claude
 
 > Старые коммиты содержат прежние частные строки (имя и тип сервера, модель роутера, пути к соседним репозиториям). Варианты: а) перед первым пушем переписать историю git filter-repo по готовому списку замен (хеши всех коммитов изменятся, репозиторий ещё нигде не опубликован) — рекомендую; б) сжать историю в один начальный коммит; в) пушить как есть.
+
+Answered 2026-12-19T22:10:24Z
+
+> а) Владелец 2026-12-19 разрешил: история переписана git filter-repo --replace-text по списку замен перед первым пушем, хеши коммитов изменились, дерево HEAD то же.
 <!-- SECTION:QUESTIONS:END -->
