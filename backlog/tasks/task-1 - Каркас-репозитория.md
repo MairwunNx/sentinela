@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:17:29Z'
+updated_date: '2026-12-19T20:17:36Z'
 field_updated_at:
   status: '2026-12-19T20:10:07.964Z'
   assignee: '2026-12-19T20:10:07.964Z'
-  content: '2026-12-19T20:17:29.761Z'
+  content: '2026-12-19T20:17:36.722Z'
 labels:
   - repo
 milestone: m-0
@@ -77,6 +77,8 @@ workflow_history:
   - at: '2026-12-19T20:10:07Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-19T20:17:36Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]}
 ---
 
 ## Description
@@ -89,19 +91,19 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `.gitignore`, `.gitattributes` (LF везде, бинарные форматы) и `.editorconfig` по образцу https://github.com/MairwunNx/coinbeat
-- [ ] #2 `.vscode/settings.json` (форматирование при сохранении, схемы YAML для workflows) и `sentinela.code-workspace` с рекомендациями: rust-analyzer, Svelte, Even Better TOML, YAML, GitHub Actions, EditorConfig
-- [ ] #3 `LICENSE` (MIT, Pavel Erokhin), `rust-toolchain.toml` на 1.100.1 с rustfmt и clippy, `Cargo.toml` с edition 2024 и release-профилем на размер и скорость (lto, codegen-units 1, strip)
-- [ ] #4 `cargo run` поднимает axum с `GET /health` и отдаёт собранную `web/` (rust-embed или аналог), `bun run build` и `bun run check` в `web/` работают
-- [ ] #5 `CLAUDE.md` описывает проект, раскладку, правила (Backlog.md, без unit-тестов, типографика, короткие коммиты по-английски) и сохраняет блок Backlog.md от `backlog init`. `AGENTS.md` — симлинк на него
-- [ ] #6 `CLAUDE.local.md` в `.gitignore`: ссылки на <infra>/CLAUDE.md, <infra>/docs/add-a-project.md и <router-notes>, стек живёт в `stacks/sentinela/` инфраструктуры, деплой через `ship.yml`
-- [ ] #7 `CHANGELOG.md` с разделом `## 0.1.0` и заготовка `README.md`
-- [ ] #8 `Dockerfile`: многоступенчатая сборка (web, затем Rust), итоговый образ с ffmpeg, непривилегированный пользователь, `HEALTHCHECK` на `/health`
-- [ ] #9 FAA подключена по https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/SETUP.md: навык `faa-setup`, плагин `faa` с `--scope project` в `.claude/settings.json`, строка про навык `faa` в CLAUDE.md
-- [ ] #10 Слои по `examples/rust-axum` из FAA: `src/app` (`container.rs`, `routes.rs`), `src/features`, `src/entities`, `src/shared/{infra,lib}`, `/health` — первая фича
-- [ ] #11 CLAUDE.md: решения — в `backlog/decisions`, коммиты маленькие однострочные по-английски, секреты только в secrets.toml инфраструктуры (путь — в `CLAUDE.local.md`), unit-тестов нет
+- [x] #1 `.gitignore`, `.gitattributes` (LF везде, бинарные форматы) и `.editorconfig` по образцу https://github.com/MairwunNx/coinbeat
+- [x] #2 `.vscode/settings.json` (форматирование при сохранении, схемы YAML для workflows) и `sentinela.code-workspace` с рекомендациями: rust-analyzer, Svelte, Even Better TOML, YAML, GitHub Actions, EditorConfig
+- [x] #3 `LICENSE` (MIT, Pavel Erokhin), `rust-toolchain.toml` на 1.100.1 с rustfmt и clippy, `Cargo.toml` с edition 2024 и release-профилем на размер и скорость (lto, codegen-units 1, strip)
+- [x] #4 `cargo run` поднимает axum с `GET /health` и отдаёт собранную `web/` (rust-embed или аналог), `bun run build` и `bun run check` в `web/` работают
+- [x] #5 `CLAUDE.md` описывает проект, раскладку, правила (Backlog.md, без unit-тестов, типографика, короткие коммиты по-английски) и сохраняет блок Backlog.md от `backlog init`. `AGENTS.md` — симлинк на него
+- [x] #6 `CLAUDE.local.md` в `.gitignore`: ссылки на <infra>/CLAUDE.md, <infra>/docs/add-a-project.md и <router-notes>, стек живёт в `stacks/sentinela/` инфраструктуры, деплой через `ship.yml`
+- [x] #7 `CHANGELOG.md` с разделом `## 0.1.0` и заготовка `README.md`
+- [x] #8 `Dockerfile`: многоступенчатая сборка (web, затем Rust), итоговый образ с ffmpeg, непривилегированный пользователь, `HEALTHCHECK` на `/health`
+- [x] #9 FAA подключена по https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/SETUP.md: навык `faa-setup`, плагин `faa` с `--scope project` в `.claude/settings.json`, строка про навык `faa` в CLAUDE.md
+- [x] #10 Слои по `examples/rust-axum` из FAA: `src/app` (`container.rs`, `routes.rs`), `src/features`, `src/entities`, `src/shared/{infra,lib}`, `/health` — первая фича
+- [x] #11 CLAUDE.md: решения — в `backlog/decisions`, коммиты маленькие однострочные по-английски, секреты только в secrets.toml инфраструктуры (путь — в `CLAUDE.local.md`), unit-тестов нет
 - [ ] #12 `CLAUDE.local.md` хранит то, что не должно попасть в публичный репозиторий: город, даты поездки, адреса домашней сети, мой Telegram ID
-- [ ] #13 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
+- [x] #13 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -133,3 +135,19 @@ CLAUDE.local.md (git check-ignore: .gitignore:18) — дополнен пове�
 rustc в каталоге проекта — 1.100.1 через rust-toolchain.toml.
 Текст для вики (создать, когда TASK-2 сделает репозиторий): страница «Development» — «Build the web app: `cd web && bun install && bun run build`. Run the server: `cargo run`, it listens on port 8080, `SENTINELA_PORT` changes it. `GET /health` answers `{"status":"ok","version":"0.1.0"}`, every other path serves the web app. During UI work run `bun run dev` in web/: Vite serves the app on port 5173 and passes the API to port 8080. Build the image: `docker build -t sentinela .`. The image runs as user 10001, keeps its data in /data, and checks /health every 30 seconds.»
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-19T20:17:36Z by @claude
+
+> Для CLAUDE.local.md (критерий #12) не хватает города и дат поездки: назовите их, и я впишу. Telegram ID взят из TELEGRAM_CHAT_ID в secrets.toml — подтвердите, что это ваш личный ID.
+
+### Q2
+
+Asked 2026-12-19T20:17:36Z by @claude
+
+> backlog/ отслеживается git и станет публичным вместе с репозиторием, а в нём есть детали инфраструктуры: имя сервера и его тип (doc-2, TASK-5, TASK-6, TASK-12) и пути к соседним репозиториям в References задач. Варианты: а) оставить как есть — это не адреса и не секреты; б) обезличить записи через CLI (сервер → «сервер», пути → в CLAUDE.local.md); в) держать backlog/ вне публичного репозитория. Рекомендую б.
+<!-- SECTION:QUESTIONS:END -->
