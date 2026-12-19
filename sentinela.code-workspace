@@ -1,0 +1,22 @@
+{
+  "folders": [
+    {
+      "name": "sentinela",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "editor.formatOnSave": true
+  },
+  "extensions": {
+    "recommendations": [
+      "rust-lang.rust-analyzer",
+      "svelte.svelte-vscode",
+      "tamasfe.even-better-toml",
+      "redhat.vscode-yaml",
+      "github.vscode-github-actions",
+      "editorconfig.editorconfig",
+      "oven.bun-vscode"
+    ]
+  }
+}
