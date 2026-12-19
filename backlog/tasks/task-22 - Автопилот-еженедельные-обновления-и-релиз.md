@@ -4,17 +4,19 @@ title: 'Автопилот: еженедельные обновления и р�
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T20:02:42Z'
+updated_date: '2026-12-19T22:04:08Z'
 field_updated_at:
-  content: '2026-12-19T20:02:42.984Z'
+  content: '2026-12-19T22:04:08.397Z'
 labels:
   - ci
 milestone: m-1
 dependencies:
   - TASK-3
 references:
-  - https://github.com/MairwunNx/coinbeat/blob/master/.github/workflows/autopilot.yml
-  - https://github.com/MairwunNx/minecraft-worldapi/blob/master/.github/workflows/autopilot.yml
+  - >-
+    https://github.com/MairwunNx/coinbeat/blob/master/.github/workflows/autopilot.yml
+  - >-
+    https://github.com/MairwunNx/minecraft-worldapi/blob/master/.github/workflows/autopilot.yml
 documentation:
   - doc-2
 decisions:

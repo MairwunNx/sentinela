@@ -4,9 +4,9 @@ title: README и вики для других
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T20:04:48Z'
+updated_date: '2026-12-19T22:04:08Z'
 field_updated_at:
-  content: '2026-12-19T20:04:48.718Z'
+  content: '2026-12-19T22:04:08.538Z'
 labels:
   - docs
 milestone: m-1

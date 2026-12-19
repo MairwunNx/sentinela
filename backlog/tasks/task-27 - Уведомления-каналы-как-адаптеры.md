@@ -4,9 +4,9 @@ title: 'Уведомления: каналы как адаптеры'
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:54:05Z'
-updated_date: '2026-12-19T19:54:09Z'
+updated_date: '2026-12-19T22:04:07Z'
 field_updated_at:
-  content: '2026-12-19T19:54:09.966Z'
+  content: '2026-12-19T22:04:07.982Z'
 labels:
   - core
   - notify
@@ -14,7 +14,8 @@ milestone: m-0
 dependencies:
   - TASK-7
 references:
-  - https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/examples/rust-axum
+  - >-
+    https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/examples/rust-axum
 documentation:
   - doc-2
 decisions:

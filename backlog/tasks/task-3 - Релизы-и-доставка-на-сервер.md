@@ -4,9 +4,9 @@ title: Релизы и доставка на сервер
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:02:42Z'
+updated_date: '2026-12-19T22:04:07Z'
 field_updated_at:
-  content: '2026-12-19T20:02:42.680Z'
+  content: '2026-12-19T22:04:07.576Z'
 labels:
   - ci
   - infra
@@ -14,7 +14,8 @@ milestone: m-0
 dependencies:
   - TASK-2
 references:
-  - https://github.com/MairwunNx/coinbeat/blob/master/.github/workflows/release.yml
+  - >-
+    https://github.com/MairwunNx/coinbeat/blob/master/.github/workflows/release.yml
   - <infra>/.github/workflows/ship.yml
 documentation:
   - doc-2

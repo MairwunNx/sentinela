@@ -4,9 +4,9 @@ title: Распознавание людей
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:08Z'
+updated_date: '2026-12-19T22:04:08Z'
 field_updated_at:
-  content: '2026-12-19T19:54:08.533Z'
+  content: '2026-12-19T22:04:08.122Z'
 labels:
   - detection
 milestone: m-0

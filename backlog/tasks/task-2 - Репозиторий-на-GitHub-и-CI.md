@@ -1,12 +1,15 @@
 ---
 id: TASK-2
 title: Репозиторий на GitHub и CI
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:04:48Z'
+updated_date: '2026-12-19T22:05:03Z'
 field_updated_at:
-  content: '2026-12-19T20:04:48.945Z'
+  status: '2026-12-19T22:02:00.363Z'
+  assignee: '2026-12-19T22:02:00.363Z'
+  content: '2026-12-19T22:05:03.086Z'
 labels:
   - repo
   - ci
@@ -22,12 +25,17 @@ decisions:
   - decision-14
   - decision-15
   - decision-16
+modified_files:
+  - CLAUDE.md
 priority: high
 type: chore
 ordinal: 2000
 workflow_history:
   - at: '2026-12-19T19:44:40Z'
     status: To Do
+  - at: '2026-12-19T22:02:00Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -47,3 +55,18 @@ workflow_history:
 - [ ] #5 Лёгкий smoke в CI, не дольше 3 минут: образ стартует с go2rtc и тестовой камерой (ffmpeg testsrc со звуком), `/health` отвечает, после постановки на охрану появляется первый сегмент, база прошлого релиза открывается новой версией
 - [ ] #6 Вики репозитория включена
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Подготовка к публикации: обобщить частные детали в отслеживаемых файлах (имя и тип сервера, модель роутера, соседние сервисы, пути к соседним репозиториям) через CLI backlog, точное соответствие — в CLAUDE.local.md, список замен для будущей чистки истории — в scratchpad.
+2. .github/workflows/ci.yml по образцу coinbeat: fmt, clippy -D warnings, сборка, bun run check и bun run build в web/, сборка Docker-образа и smoke /health. Действия — на последних мажорных версиях, проверено через gh api releases. Локально — actionlint и те же команды.
+3. Вики: локальный git-репозиторий <wiki> без remote, страницы Home, Development, Tunnel, Telegram sign-in for agents.
+4. Ждут владельца: переписать историю git, создать публичный репозиторий, запушить main и вики, включить вики (критерии #1 и #6). Критерий #5 требует функций, которых ещё нет: предложить перенести в TASK-9/TASK-14.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19, подготовка к публикации (вариант «перенести в CLAUDE.local.md»): в backlog/ (задачи, doc-1, doc-2, решения) имя сервера заменено на `<server>`, пути <infra>, <router-notes> и <wiki> — на `<infra>`, `<router-notes>` и `<wiki>`, модель роутера — на «домашний роутер», соседние сервисы — на «соседние сервисы», порты фаервола сервера — на «прежние порты», ссылки на публичные соседние репозитории — на URL GitHub. Тип сервера и его характеристики убраны из doc-2. Правки — через CLI (описание, план, заметки, итог, критерии, References, Modified files); вопросы и ответы CLI не редактирует, в них те же замены сделаны скриптом построчно. Флажки критериев TASK-1 после замены текста восстановлены. CLAUDE.md объясняет обозначения, CLAUDE.local.md хранит их расшифровку. Осталось как есть: ссылка на справку Keenetic в источниках doc-2, список поддерживаемых роутеров в TASK-23, раздел «Закон (Испания)» в doc-2 и TASK-19, имена ключей SENTINELA_* в secrets.toml, упоминания Komodo, ship.yml и MairwunNx/infrastructure — вынесено вопросом.
+<!-- SECTION:NOTES:END -->

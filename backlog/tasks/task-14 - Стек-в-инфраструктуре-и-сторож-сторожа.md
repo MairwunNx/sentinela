@@ -4,9 +4,9 @@ title: Стек в инфраструктуре и сторож сторожа
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T20:02:42Z'
+updated_date: '2026-12-19T22:04:08Z'
 field_updated_at:
-  content: '2026-12-19T20:02:42.882Z'
+  content: '2026-12-19T22:04:08.257Z'
 labels:
   - infra
 milestone: m-0

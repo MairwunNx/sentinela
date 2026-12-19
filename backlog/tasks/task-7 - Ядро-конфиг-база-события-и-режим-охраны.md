@@ -4,16 +4,17 @@ title: 'Ядро: конфиг, база, события и режим охра�
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T20:02:42Z'
+updated_date: '2026-12-19T22:04:07Z'
 field_updated_at:
-  content: '2026-12-19T20:02:42.781Z'
+  content: '2026-12-19T22:04:07.843Z'
 labels:
   - core
 milestone: m-0
 dependencies:
   - TASK-1
 references:
-  - https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/examples/rust-axum
+  - >-
+    https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/examples/rust-axum
 documentation:
   - doc-2
 decisions:

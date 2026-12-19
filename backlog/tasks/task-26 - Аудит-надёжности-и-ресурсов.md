@@ -4,9 +4,9 @@ title: Аудит надёжности и ресурсов
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:43Z'
-updated_date: '2026-12-19T19:54:09Z'
+updated_date: '2026-12-19T22:04:08Z'
 field_updated_at:
-  content: '2026-12-19T19:54:09.874Z'
+  content: '2026-12-19T22:04:08.816Z'
 labels:
   - audit
 milestone: m-1

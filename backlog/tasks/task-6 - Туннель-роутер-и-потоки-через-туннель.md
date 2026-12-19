@@ -4,9 +4,9 @@ title: 'Туннель: роутер и потоки через туннель'
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:07Z'
+updated_date: '2026-12-19T22:04:07Z'
 field_updated_at:
-  content: '2026-12-19T19:54:07.957Z'
+  content: '2026-12-19T22:04:07.712Z'
 labels:
   - network
   - hardware

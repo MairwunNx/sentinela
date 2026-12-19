@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T21:58:33Z'
+updated_date: '2026-12-19T22:04:09Z'
 field_updated_at:
   status: '2026-12-19T20:09:58.781Z'
   assignee: '2026-12-19T20:09:58.781Z'
-  content: '2026-12-19T21:58:33.751Z'
+  content: '2026-12-19T22:04:09.238Z'
 labels:
   - hardware
 milestone: m-0
