@@ -48,6 +48,11 @@ exit_delay_seconds = 60   # 0–600: time to leave after you arm
 entry_delay_seconds = 30  # 0–300: time to disarm after motion in an entry zone
 entry_zones = ["entry"]   # elsewhere the alarm is instant
 
+# What raises the alarm while the home is guarded: motion, person, sound, contact (a door sensor). The bot and the
+# web app can change the set while Sentinela runs: this one holds until they do. Other events are only kept.
+[alarm]
+triggers = ["person", "contact"]
+
 [recording]
 buffer_minutes = 15  # 1–240: the main stream's ring buffer
 

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::entities::alarm_trigger;
 use crate::entities::arming::{self, ArmingState, Command, Delays, Mode};
 use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::event;
@@ -10,18 +11,20 @@ use crate::shared::infra::notify::{Notification, Notifier};
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
 
-/// Takes one event from any source: counts it, and while guarded keeps it and lets an intrusion move the mode.
+/// Takes one event from any source: counts it, and while guarded keeps it and lets an alarm trigger move the mode.
 /// Disarmed, the event reaches only the log.
 pub struct HandleEvent {
     db: Db,
     delays: Delays,
     metrics: Arc<Metrics>,
     notifier: Arc<dyn Notifier>,
+    /// The config's alarm triggers, while nobody chose others.
+    default_triggers: Vec<EventKind>,
 }
 
 impl HandleEvent {
-    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, notifier: Arc<dyn Notifier>) -> Self {
-        Self { db, delays, metrics, notifier }
+    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, notifier: Arc<dyn Notifier>, default_triggers: Vec<EventKind>) -> Self {
+        Self { db, delays, metrics, notifier, default_triggers }
     }
 
     pub async fn run(&self, event: Event) -> Result<(), AppError> {
@@ -57,8 +60,9 @@ impl HandleEvent {
             return Ok(None);
         }
         event::create(&mut tx, event).await?;
-        // A person or an opened door is an intrusion. Motion and sound alone wait for the incidents (TASK-13).
-        if !matches!(event.kind, EventKind::Person | EventKind::Contact) {
+        // Only the chosen kinds are an intrusion, a person and an opened door by default. Others are only kept.
+        let triggers = alarm_trigger::effective(alarm_trigger::list(&mut tx).await?, &self.default_triggers);
+        if !triggers.kinds.contains(&event.kind) {
             tx.commit().await?;
             return Ok(None);
         }

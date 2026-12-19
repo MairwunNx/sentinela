@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T22:55:43Z'
+updated_date: '2026-12-19T23:17:10Z'
 field_updated_at:
   status: '2026-12-19T22:42:18.095Z'
   assignee: '2026-12-19T22:42:18.095Z'
-  content: '2026-12-19T22:55:43.885Z'
+  content: '2026-12-19T23:17:10.958Z'
 labels:
   - core
 milestone: m-0
@@ -97,6 +97,19 @@ modified_files:
   - src/shared/lib/mod.rs
   - src/shared/lib/errors.rs
   - src/shared/lib/time.rs
+  - scripts/db-smoke.sh
+  - src/entities/alarm_trigger/mod.rs
+  - src/entities/alarm_trigger/model.rs
+  - src/entities/alarm_trigger/dal.rs
+  - src/entities/alarm_trigger/lib/mod.rs
+  - src/entities/alarm_trigger/lib/effective.rs
+  - src/features/set_alarm_triggers/action.rs
+  - src/features/set_alarm_triggers/api.rs
+  - src/features/set_alarm_triggers/mod.rs
+  - src/features/show_alarm_triggers/action.rs
+  - src/features/show_alarm_triggers/api.rs
+  - src/features/show_alarm_triggers/mod.rs
+  - src/shared/infra/config/mod.rs
 priority: high
 type: feature
 ordinal: 2300
@@ -108,6 +121,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T22:49:56Z'
     checked: {ac: [1, 2, 4, 5, 6, 8, 10]}
+  - at: '2026-12-19T23:17:10Z'
+    checked: {ac: [11]}
 ---
 
 ## Description
@@ -132,7 +147,7 @@ workflow_history:
 - [x] #8 Миграции базы только вперёд и совместимы с прошлой версией (сначала расширить, потом сузить), чтобы откат на прошлый тег работал
 - [ ] #9 После старта с новой версией бот пишет «версия X → Y, охрана сохранена» с текущим режимом
 - [x] #10 Публичный `/health` не раскрывает режим охраны
-- [ ] #11 Триггеры тревоги в ARMED настраиваются: по умолчанию из конфига `alarm.triggers` (`person`, `contact`), во время работы набор меняется действием фичи и сохраняется в базе; движение и звук включаются так же
+- [x] #11 Триггеры тревоги в ARMED настраиваются: по умолчанию из конфига `alarm.triggers` (`person`, `contact`), во время работы набор меняется действием фичи и сохраняется в базе; движение и звук включаются так же
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -159,6 +174,9 @@ workflow_history:
 Проверено cargo run (exit 3 с, entry 4 с): DISARMED → arm → ARMING (409 на повтор) → ARMED через 3 с; person в entry → ENTRY_DELAY → ALARM через 4 с, уведомления в журнал; disarm из ALARM; person в terrace → ALARM сразу; entry, затем contact в terrace → ALARM до конца задержки; пауза 1 мин — уведомление «Notifications are paused», пауза 0 — resume; 5000 минут и неверный JSON — 400. Журнал audit содержит каждый переход с источником local или system. /metrics: sentinela_mode, sentinela_mode_transitions_total{from,to}, sentinela_events_total{kind}. Перезапуск в ARMED → ARMED и «Streams start». kill -9 → следующий старт: «The last run didn't stop cleanly». SIGTERM: выход за 73–417 мс. База с чужой миграцией 2099-01-01-future, лишней колонкой и таблицей открылась. version 0.0.9 → «Sentinela 0.0.9 → 0.1.0: the guard held, mode ARMED». /local с адреса сети Мака — 404, /health — 200 без режима.
 Docker (sentinela:t7): /health 200, /local через опубликованный порт — 404, docker exec curl /local/arm → ARMED, /metrics внутри, docker stop за 154 мс с кодом 0, docker start → ARMED, база в /data.
 Открыто: #3 — потоки поднимает TASK-8 (сейчас порт StreamControl вызывается, драйвера нет); #7 — дописать сегменты (TASK-9) и не поднимать dead man's switch (TASK-8, отметка stopped_at в service_state уже пишется); #9 — сообщение уходит в Notifier, в Telegram его доставит TASK-10.
+
+2026-12-20, #11 (по ответу владельца на Q2): [alarm] triggers в конфиге (motion, person, sound, contact; по умолчанию person и contact; пустой список и offline/online — отказ при старте, повторы схлопываются). Сущность alarm_trigger: таблица alarm_triggers (kind), пустая — действует набор из конфига; lib/effective — выбор набора, общий для трёх фич. Фичи show_alarm_triggers и set_alarm_triggers, вход до бота и веба — GET и PUT /local/triggers только с loopback (как decision-18); {"triggers": null} возвращает набор конфига; смена пишется в журнал (action triggers, источник). handle_event берёт набор в той же транзакции, что и режим. Бот (TASK-10) и веб (TASK-16) вызывают те же действия со своим Actor.
+Проверено scripts/db-smoke.sh на SQLite, PostgreSQL 19.0 и MySQL 9.7.4 (Docker): GET — person, contact, source config; PUT motion, person → motion в ARMED даёт ALARM; после рестарта набор saved; null → снова config; журнал с двумя строками triggers сверен запросом в базу. SENTINELA__ALARM__TRIGGERS=sound,motion,sound → [sound, motion]; offline в конфиге и пустой список — отказ с путём поля; PUT online, [] и dog — 400. CI (задача database) прогоняет то же после push.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

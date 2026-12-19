@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the guard's core against one database and checks what it wrote there: migrations, modes, the journal, the
-# events, and a restart in ARMED. CI runs it on SQLite, PostgreSQL, and MySQL, and so can you:
+# events, a restart in ARMED, and the alarm triggers. CI runs it on SQLite, PostgreSQL, and MySQL, and so can you:
 #
 #   scripts/db-smoke.sh <binary> <query command>
 #
@@ -79,6 +79,20 @@ start
 expect_mode ARMED "the restart keeps the guard"
 grep -q 'Database ready.*applied=0' "$work/log" || fail "the second start applied migrations again"
 grep -q 'Streams start' "$work/log" || fail "the restart in ARMED started no streams"
+triggers() { curl -fs "localhost:$port/local/triggers"; }
+put_triggers() { curl -fs -X PUT -H 'content-type: application/json' -d "{\"triggers\":$1}" "localhost:$port/local/triggers" >/dev/null; }
+[ "$(triggers)" = '{"triggers":["person","contact"],"source":"config"}' ] || fail "the triggers aren't the config's: $(triggers)"
+put_triggers '["motion","person"]'
+event motion garden
+expect_mode ALARM "motion once it's a trigger"
+curl -fs -X POST "localhost:$port/local/disarm" >/dev/null
+stop
+start
+[ "$(triggers)" = '{"triggers":["motion","person"],"source":"saved"}' ] || fail "the chosen triggers didn't survive the restart: $(triggers)"
+echo "✓ the chosen triggers survive a restart"
+put_triggers null
+[ "$(triggers)" = '{"triggers":["person","contact"],"source":"config"}' ] || fail "null doesn't bring the config's triggers back"
+echo "✓ null brings the config's triggers back"
 stop
 
 # The clients print NULL as empty text, NULL, or \N: drop it.
@@ -93,12 +107,19 @@ arm DISARMED ARMING
 exit-delay-over ARMING ARMED
 stop ARMED
 start ARMED
-stop ARMED"
+triggers
+intrusion ARMED ALARM
+disarm ALARM DISARMED
+stop DISARMED
+start DISARMED
+triggers
+stop DISARMED"
 [ "$journal" = "$expected" ] || fail "the journal differs:
 $journal"
 echo "✓ the journal has every change with its modes"
 events=$(rows "SELECT kind, zone FROM events ORDER BY id")
 [ "$events" = "motion garden
-person garden" ] || fail "the events differ: $events"
+person garden
+motion garden" ] || fail "the events differ: $events"
 echo "✓ the events kept while guarded"
 echo "✓ all good on $(echo "${DATABASE_URL:-sqlite}" | cut -d: -f1)"

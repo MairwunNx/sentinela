@@ -23,6 +23,10 @@ pub enum EventKind {
 impl EventKind {
     pub const ALL: [EventKind; 6] = [Self::Motion, Self::Person, Self::Sound, Self::Offline, Self::Online, Self::Contact];
 
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Motion => "motion",

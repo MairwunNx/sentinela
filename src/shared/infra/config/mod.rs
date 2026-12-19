@@ -18,7 +18,7 @@ use crate::shared::infra::db::Backend;
 use crate::shared::lib::expand::expand;
 use crate::shared::lib::tree::{self, Step};
 
-pub use model::{CameraAccount, CameraConfig, CameraProfile, Config, Storage};
+pub use model::{AlarmTrigger, CameraAccount, CameraConfig, CameraProfile, Config, Storage};
 
 /// The environment, as a map, so a load reads no global state.
 pub type Env = BTreeMap<String, String>;
@@ -378,6 +378,16 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
             _ => {}
         }
     }
+    if config.alarm.triggers.is_empty() {
+        return Err("alarm.triggers: name at least one, such as person: without one nothing raises the alarm".into());
+    }
+    let mut triggers = Vec::new();
+    for trigger in config.alarm.triggers.drain(..) {
+        if !triggers.contains(&trigger) {
+            triggers.push(trigger);
+        }
+    }
+    config.alarm.triggers = triggers;
     let mut seen = Vec::new();
     for (index, user) in config.telegram.users.iter().enumerate() {
         let key = user.id.map(|id| id.to_string()).or_else(|| user.username.as_ref().map(|name| name.to_ascii_lowercase()));

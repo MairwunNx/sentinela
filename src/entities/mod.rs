@@ -1,5 +1,6 @@
 //! Domain data: one folder per entity with its model, its schema, and its DAL.
 
+pub mod alarm_trigger;
 pub mod arming;
 pub mod audit;
 pub mod camera;

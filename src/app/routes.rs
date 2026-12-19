@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router, middleware};
 use serde::Serialize;
 
-use crate::features::{arm, disarm, health, pause_alerts, report_event, serve_metrics, show_mode};
+use crate::features::{arm, disarm, health, pause_alerts, report_event, serve_metrics, set_alarm_triggers, show_alarm_triggers, show_mode};
 use crate::shared::api::{local_only::local_only, web};
 use crate::shared::lib::errors::AppError;
 
@@ -21,6 +21,12 @@ pub fn router(container: &Container) -> Router {
         .route("/local/disarm", post(disarm::handle).with_state(container.disarm.clone()))
         .route("/local/pause", post(pause_alerts::handle).with_state(container.pause_alerts.clone()))
         .route("/local/events", post(report_event::handle).with_state(container.report_event.clone()))
+        .route(
+            "/local/triggers",
+            get(show_alarm_triggers::handle)
+                .with_state(container.show_alarm_triggers.clone())
+                .merge(put(set_alarm_triggers::handle).with_state(container.set_alarm_triggers.clone())),
+        )
         .layer(middleware::from_fn(local_only));
     Router::new().route("/health", get(health::handle).with_state(container.check_health.clone())).merge(local).fallback(web::serve)
 }

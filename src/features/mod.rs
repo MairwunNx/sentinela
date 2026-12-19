@@ -8,6 +8,8 @@ pub mod pause_alerts;
 pub mod report_event;
 pub mod resume_guard;
 pub mod serve_metrics;
+pub mod set_alarm_triggers;
+pub mod show_alarm_triggers;
 pub mod show_config_schema;
 pub mod show_mode;
 pub mod snapshot_database;

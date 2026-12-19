@@ -1,14 +1,14 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::entities::{arming, audit, event, incident, segment, service_state, session};
+use crate::entities::{alarm_trigger, arming, audit, event, incident, segment, service_state, session};
 use crate::features::{
     advance_mode::AdvanceMode, arm::Arm, disarm::Disarm, handle_event::HandleEvent, health::CheckHealth, pause_alerts::PauseAlerts,
-    report_event::ReportEvent, resume_guard::ResumeGuard, serve_metrics::ServeMetrics, show_mode::ShowMode,
-    snapshot_database::SnapshotDatabase, stop_service::StopService,
+    report_event::ReportEvent, resume_guard::ResumeGuard, serve_metrics::ServeMetrics, set_alarm_triggers::SetAlarmTriggers,
+    show_alarm_triggers::ShowAlarmTriggers, show_mode::ShowMode, snapshot_database::SnapshotDatabase, stop_service::StopService,
 };
 use crate::shared::infra::bucket::Bucket;
-use crate::shared::infra::config::Config;
+use crate::shared::infra::config::{AlarmTrigger, Config};
 use crate::shared::infra::db::{self, Backend, Db};
 use crate::shared::infra::events::{self, EventKind, EventReceiver, EventSender, Source};
 use crate::shared::infra::metrics::Metrics;
@@ -23,6 +23,8 @@ pub struct Container {
     pub disarm: Arc<Disarm>,
     pub pause_alerts: Arc<PauseAlerts>,
     pub show_mode: Arc<ShowMode>,
+    pub show_alarm_triggers: Arc<ShowAlarmTriggers>,
+    pub set_alarm_triggers: Arc<SetAlarmTriggers>,
     pub advance_mode: Arc<AdvanceMode>,
     pub handle_event: Arc<HandleEvent>,
     pub report_event: Arc<ReportEvent>,
@@ -44,6 +46,7 @@ impl Container {
         let db = Db::connect(url, password).await.map_err(|error| format!("Can't open the database: {error}"))?;
         let migrations: Vec<&db::Migration> = [
             &arming::MIGRATIONS[..],
+            &alarm_trigger::MIGRATIONS[..],
             &audit::MIGRATIONS[..],
             &event::MIGRATIONS[..],
             &incident::MIGRATIONS[..],
@@ -71,6 +74,17 @@ impl Container {
             entry_zones: config.arming.entry_zones.clone(),
         };
         let version = env!("CARGO_PKG_VERSION");
+        let default_triggers: Vec<EventKind> = config
+            .alarm
+            .triggers
+            .iter()
+            .map(|trigger| match trigger {
+                AlarmTrigger::Motion => EventKind::Motion,
+                AlarmTrigger::Person => EventKind::Person,
+                AlarmTrigger::Sound => EventKind::Sound,
+                AlarmTrigger::Contact => EventKind::Contact,
+            })
+            .collect();
         let bucket = Bucket::from_config(&config.storage)?;
         let snapshot_database = match (db.backend(), bucket, config.database.snapshot_hours > 0.0) {
             (Backend::Sqlite, Some(bucket), true) => Some(Arc::new(SnapshotDatabase::new(
@@ -93,8 +107,10 @@ impl Container {
             disarm: Arc::new(Disarm::new(db.clone(), delays.clone(), streams.clone(), metrics.clone())),
             pause_alerts: Arc::new(PauseAlerts::new(db.clone())),
             show_mode: Arc::new(ShowMode::new(db.clone())),
+            show_alarm_triggers: Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone())),
+            set_alarm_triggers: Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone())),
             advance_mode: Arc::new(AdvanceMode::new(db.clone(), delays.clone(), metrics.clone(), notifier.clone())),
-            handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), notifier.clone())),
+            handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), notifier.clone(), default_triggers)),
             report_event: Arc::new(ReportEvent::new(local_inbox)),
             resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone(), notifier)),
             stop_service: Arc::new(StopService::new(db, streams)),

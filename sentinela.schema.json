@@ -1,5 +1,48 @@
 {
   "$defs": {
+    "Alarm": {
+      "additionalProperties": false,
+      "description": "What raises the alarm while the home is guarded.",
+      "properties": {
+        "triggers": {
+          "default": [
+            "person",
+            "contact"
+          ],
+          "description": "The kinds of event that raise the alarm, or the entry delay in an entry zone. The bot and the web app can\nchange the set while Sentinela runs; this is the set until they do. Other events are only kept.",
+          "items": {
+            "$ref": "#/$defs/AlarmTrigger"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AlarmTrigger": {
+      "description": "An event that can raise the alarm.",
+      "oneOf": [
+        {
+          "const": "motion",
+          "description": "Motion in a camera's picture: sensitive to light and pets.",
+          "type": "string"
+        },
+        {
+          "const": "person",
+          "description": "A person a camera recognised.",
+          "type": "string"
+        },
+        {
+          "const": "sound",
+          "description": "A loud sound.",
+          "type": "string"
+        },
+        {
+          "const": "contact",
+          "description": "A door or window sensor opened.",
+          "type": "string"
+        }
+      ]
+    },
     "Arming": {
       "additionalProperties": false,
       "description": "Arming: the delays before the guard starts and before an entry raises the alarm.",
@@ -399,6 +442,15 @@
   "additionalProperties": false,
   "description": "Sentinela's settings: the code's defaults, then `sentinela.toml`, then the environment.",
   "properties": {
+    "alarm": {
+      "$ref": "#/$defs/Alarm",
+      "default": {
+        "triggers": [
+          "person",
+          "contact"
+        ]
+      }
+    },
     "arming": {
       "$ref": "#/$defs/Arming",
       "default": {

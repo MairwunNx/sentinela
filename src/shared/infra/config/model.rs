@@ -16,6 +16,7 @@ pub struct Config {
     pub storage: Storage,
     pub database: Database,
     pub arming: Arming,
+    pub alarm: Alarm,
     pub recording: Recording,
     pub camera_account: CameraAccount,
     /// Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.
@@ -154,6 +155,35 @@ impl Default for Arming {
     fn default() -> Self {
         Self { exit_delay_seconds: 60, entry_delay_seconds: 30, entry_zones: vec!["entry".into()] }
     }
+}
+
+/// What raises the alarm while the home is guarded.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Alarm {
+    /// The kinds of event that raise the alarm, or the entry delay in an entry zone. The bot and the web app can
+    /// change the set while Sentinela runs; this is the set until they do. Other events are only kept.
+    pub triggers: Vec<AlarmTrigger>,
+}
+
+impl Default for Alarm {
+    fn default() -> Self {
+        Self { triggers: vec![AlarmTrigger::Person, AlarmTrigger::Contact] }
+    }
+}
+
+/// An event that can raise the alarm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum AlarmTrigger {
+    /// Motion in a camera's picture: sensitive to light and pets.
+    Motion,
+    /// A person a camera recognised.
+    Person,
+    /// A loud sound.
+    Sound,
+    /// A door or window sensor opened.
+    Contact,
 }
 
 /// Recording while armed.
