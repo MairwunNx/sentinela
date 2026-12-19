@@ -1,15 +1,15 @@
 ---
 id: TASK-28
 title: Telegram-аккаунт для агента
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:54:05Z'
-updated_date: '2026-12-19T20:13:04Z'
+updated_date: '2026-12-19T21:52:15Z'
 field_updated_at:
-  status: '2026-12-19T20:09:57.575Z'
+  status: '2026-12-19T21:52:15.359Z'
   assignee: '2026-12-19T20:09:57.575Z'
-  content: '2026-12-19T20:13:04.879Z'
+  content: '2026-12-19T21:52:15.359Z'
 labels:
   - telegram
   - tooling
@@ -21,6 +21,9 @@ documentation:
   - doc-2
 decisions:
   - decision-14
+modified_files:
+  - scripts/telegram_session.py
+  - CHANGELOG.md
 priority: high
 type: chore
 ordinal: 9600
@@ -30,6 +33,10 @@ workflow_history:
   - at: '2026-12-19T20:09:57Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-19T21:52:15Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -44,11 +51,11 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `api_id`, `api_hash` и строка сессии лежат в `secrets.toml` инфраструктуры и разосланы `scripts/secrets.py local`, значения нигде не напечатаны
-- [ ] #2 telegram-mcp стоит из git с закреплённым тегом и подключён в Claude Code только для этого проекта (локальная область, не в git)
-- [ ] #3 Бот создан через @BotFather с согласованными со мной именем и username, токен сразу записан в `secrets.toml` без вывода
-- [ ] #4 Проверено: агент отправил боту сообщение и прочитал ответ
-- [ ] #5 `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` уже лежат в `[telegram]` файла `secrets.toml` (2026-12-19), сессию генерирует `uv run telegram-mcp-generate-session`, вход я делаю сам по команде, которую даёт агент
+- [x] #1 `api_id`, `api_hash` и строка сессии лежат в `secrets.toml` инфраструктуры и разосланы `scripts/secrets.py local`, значения нигде не напечатаны
+- [x] #2 telegram-mcp стоит из git с закреплённым тегом и подключён в Claude Code только для этого проекта (локальная область, не в git)
+- [x] #3 Бот создан через @BotFather с согласованными со мной именем и username, токен сразу записан в `secrets.toml` без вывода
+- [x] #4 Проверено: агент отправил боту сообщение и прочитал ответ
+- [x] #5 `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` лежат в `[telegram]` файла `secrets.toml`, вход я делаю сам командой `scripts/telegram_session.py` (QR или код), строка сессии сразу уходит в `secrets.toml` и Keychain без вывода
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,7 +85,28 @@ workflow_history:
 - Скрипт входа: временный файл агента, теперь `scripts/telegram_session.py` (тогда вне репозитория, путь к infrastructure — параметр). Запуск: `"$(uv tool dir)/telegram-mcp/bin/python" -I <скрипт>`. Проверено без входа: импорты, install_guard, запись в копию TOML без затирания соседних секций.
 - Команда подключения MCP подготовлена (scratchpad/task-28/mcp-add.sh): `env -i` отрезает остальные секреты из окружения Claude Code, три значения берутся из Keychain внутри процесса (не в argv), `TELEGRAM_ALLOWED_CHAT_IDS=BotFather` (после создания бота добавить его username), `TELEGRAM_DEVICE_MODEL="Claude Code (sentinela)"` для «Устройств». Самому агенту auto mode запретил выполнить `claude mcp add`: команду выполняет владелец.
 - Вики: поведение, конфиг и установка sentinela не менялись, страница не нужна.
+
+Продолжение 2026-12-19:
+- Владелец вошёл: TELEGRAM_SESSION_STRING в [telegram] secrets.toml (проверено по ключу), `scripts/secrets.py local` разослал его в Keychain и ~/.secrets/cloud.env.
+- Бот создан Telethon-скриптом у @BotFather (/cancel, /newbot, «Sentinela», sentinela_home_bot): username был свободен. Токен скрипт вырезал из ответа регуляркой и сразу записал в SENTINELA_TELEGRAM_BOT_TOKEN в [sentinela] secrets.toml, ответ BotFather выведен только с `<token>` вместо токена. Затем `secrets.py local`. /cancel отменил чужой незавершённый диалог BotFather (setminiapp) — он ничего не менял.
+- AC#4: Telethon отправил боту «/start» и «sentinela check <время>», Bot API getUpdates (токен из Keychain) увидел это сообщение от владельца сессии, sendMessage ответил «pong: …» реплаем, Telethon прочитал ответ в чате бота (reply_to совпал). getUpdates подтверждён offset, очередь пуста.
+- MCP: исходник v3.5.36 (runtime.py, `_parse_allowed_chat_ids`) принимает в TELEGRAM_ALLOWED_CHAT_IDS usernames с @ и без, сравнивает без регистра. Выполнен `claude mcp add --scope local telegram …` с `TELEGRAM_ALLOWED_CHAT_IDS=BotFather,sentinela_home_bot`: `claude mcp get telegram` — Scope: Local config, Status: Connected.
+- Скрипт входа перенесён в scripts/telegram_session.py: путь к secrets.toml — `--secrets` или `SENTINELA_SECRETS_TOML`, путей к соседним репозиториям и личных данных нет. `scripts/secrets.py local` запускается, только если он лежит рядом с secrets.toml. Проверено: --help, ошибка без пути, ошибка без API ID, store() в копию TOML (вставка и замена, соседние секции целы). Точная команда — в CLAUDE.local.md.
+- Вики (страница «Разработка» или «Для агентов», когда появится <wiki>):
+
+  ### Telegram sign-in for agents
+  An agent can test the bot from your own Telegram account through chigwell/telegram-mcp. Install it from git with a pinned tag, put `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from https://my.telegram.org/apps into the `[telegram]` section of your `secrets.toml`, then sign in once in a regular terminal:
+
+      "$(uv tool dir)/telegram-mcp/bin/python" -I scripts/telegram_session.py --secrets /path/to/secrets.toml
+
+  Scan the QR code, or add `--phone` to sign in with a code. The session string goes straight into `[telegram] TELEGRAM_SESSION_STRING` and never reaches the screen. It gives full access to your account: revoke it in Settings → Devices.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Агент действует от Telegram-аккаунта владельца: telegram-mcp v3.5.36 из git подключён в Claude Code локально для проекта с разрешёнными чатами BotFather и sentinela_home_bot. Бот «Sentinela» / @sentinela_home_bot создан у @BotFather, токен — SENTINELA_TELEGRAM_BOT_TOKEN в [sentinela] secrets.toml и Keychain, нигде не напечатан. Проверка: Telethon написал боту, Bot API getUpdates увидел сообщение, sendMessage ответил, Telethon прочитал ответ; `claude mcp get telegram` — Local config, Connected. Скрипт входа — scripts/telegram_session.py (путь к secrets.toml аргументом или переменной). Риски: строка сессии даёт полный доступ к аккаунту, отзыв — «Настройки → Устройства». secrets.toml не закоммичен: его коммитит и пушит TASK-5.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
@@ -89,9 +117,27 @@ Asked 2026-12-19T20:13:04Z by @claude
 
 > Имя и username бота (AC#3). Варианты: а) «Sentinela» / @sentinela_home_bot; б) «Sentinela — охрана дома» / @sentinela_guard_bot; в) «Sentinela Dev» / @sentinela_dev_bot (отдельный тестовый бот, боевой позже). Рекомендую а), если username свободен, иначе б). Проверю свободность при создании.
 
+Answered 2026-12-19T21:51:47Z by @claude
+
+> Владелец 2026-12-19: вариант а) — «Sentinela» / @sentinela_home_bot. Username был свободен, бот создан.
+
 ### Q2
 
 Asked 2026-12-19T20:13:04Z by @claude
 
 > Где хранить скрипт входа telegram_session.py (сейчас в scratchpad, может стереться при перезагрузке)? Варианты: а) оставить разовым, пересоздать при повторном входе; б) <infra>/scripts (но там правило «только stdlib», а скрипту нужен Telethon из окружения telegram-mcp); в) scripts/ в sentinela (публичный, без секретов). Рекомендую а): вход нужен редко.
+
+Answered 2026-12-19T21:51:48Z by @claude
+
+> Владелец 2026-12-19: вариант в) — scripts/ в sentinela. Скрипт лежит в scripts/telegram_session.py, путь к secrets.toml — аргумент --secrets или SENTINELA_SECRETS_TOML, без путей к соседним репозиториям.
+
+### Q3
+
+Asked 2026-12-19T21:51:48Z by @claude
+
+> AC#5 описывает вход через `uv run telegram-mcp-generate-session`, а тот печатает строку сессии. Переписать критерий на реальный способ входа (scripts/telegram_session.py)?
+
+Answered 2026-12-19T21:52:03Z by @claude
+
+> Владелец 2026-12-19: да, переписать на реальный способ входа. Переписано через --acceptance-criteria.
 <!-- SECTION:QUESTIONS:END -->
