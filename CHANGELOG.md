@@ -7,4 +7,5 @@ Each release takes its notes from its section here.
 - 🩺 **`GET /health`** answers with the status and the version, and every other path serves the web app built into the binary.
 - 🐳 **One image.** The `Dockerfile` builds the web app and the server in stages, runs as an unprivileged user with FFmpeg on board, and checks `/health` by itself.
 - 🔐 **A tunnel home without open ports.** `deploy/compose.yaml` runs WireGuard and go2rtc in one network namespace on your server: your router dials in, and only these two see your home network. You list your cameras once, in `CAMERAS`: the tunnel lets exactly them through, go2rtc opens a main stream and a substream for each, and a camera that is off fails only its own streams.
+- ✅ **CI on every push and pull request.** GitHub Actions checks formatting, runs Clippy with warnings as errors, builds the server and the web app, type-checks the web app, then builds the image and waits for `/health` to answer.
 - 🤖 **Telegram sign-in for agents.** `scripts/telegram_session.py` signs you in to Telegram for telegram-mcp by QR code or phone and writes the session string straight into your `secrets.toml`, never to the screen.

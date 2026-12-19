@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  # The autopilot starts CI after its own push: a push made with GITHUB_TOKEN starts no workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The same Bun as in the Dockerfile.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Install the web app
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Check the web app
+        working-directory: web
+        run: bun run check
+      # The server embeds web/dist, so the web app builds first.
+      - name: Build the web app
+        working-directory: web
+        run: bun run build
+      # rustup reads rust-toolchain.toml and installs the pinned toolchain with clippy and rustfmt.
+      - name: Install Rust
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo build --locked
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: sentinela:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test /health
+        run: |
+          docker run -d --name sentinela -p 8080:8080 sentinela:ci
+          for _ in $(seq 30); do
+            if curl -fsS localhost:8080/health | grep -q '"status":"ok"'; then exit 0; fi
+            sleep 1
+          done
+          docker logs sentinela
+          exit 1

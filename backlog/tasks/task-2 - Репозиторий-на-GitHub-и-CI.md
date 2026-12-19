@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T22:05:33Z'
+updated_date: '2026-12-19T22:07:15Z'
 field_updated_at:
   status: '2026-12-19T22:02:00.363Z'
   assignee: '2026-12-19T22:02:00.363Z'
-  content: '2026-12-19T22:05:33.398Z'
+  content: '2026-12-19T22:07:15.561Z'
 labels:
   - repo
   - ci
@@ -27,6 +27,8 @@ decisions:
   - decision-16
 modified_files:
   - CLAUDE.md
+  - .github/workflows/ci.yml
+  - CHANGELOG.md
 priority: high
 type: chore
 ordinal: 2000
@@ -36,6 +38,8 @@ workflow_history:
   - at: '2026-12-19T22:02:00Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-19T22:07:08Z'
+    checked: {ac: [4]}
 ---
 
 ## Description
@@ -51,7 +55,7 @@ workflow_history:
 - [ ] #1 Репозиторий создан публичным после моего подтверждения, с описанием и темами, `main` запушен
 - [ ] #2 `ci.yml` на push, pull_request и workflow_dispatch: `cargo fmt --check`, `cargo clippy -D warnings`, сборка, `bun run check` и `bun run build` в `web/`
 - [ ] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
-- [ ] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
+- [x] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
 - [ ] #5 Лёгкий smoke в CI, не дольше 3 минут: образ стартует с go2rtc и тестовой камерой (ffmpeg testsrc со звуком), `/health` отвечает, после постановки на охрану появляется первый сегмент, база прошлого релиза открывается новой версией
 - [ ] #6 Вики репозитория включена
 <!-- AC:END -->
@@ -69,4 +73,34 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19, подготовка к публикации (вариант «перенести в CLAUDE.local.md»): в backlog/ (задачи, doc-1, doc-2, решения) имя сервера заменено на `<server>`, пути к репозиторию инфраструктуры, заметкам о роутере и клону вики — на `<infra>`, `<router-notes>` и `<wiki>`, модель роутера — на «домашний роутер», соседние сервисы сервера названы так и остались без имён, порты фаервола сервера — на «прежние порты», ссылки на публичные соседние репозитории — на URL GitHub. Тип сервера и его характеристики убраны из doc-2. Правки — через CLI (описание, план, заметки, итог, критерии, References, Modified files); вопросы и ответы CLI не редактирует, в них те же замены сделаны скриптом построчно. Флажки критериев TASK-1 после замены текста восстановлены. CLAUDE.md объясняет обозначения, CLAUDE.local.md хранит их расшифровку. Осталось как есть: ссылка на справку Keenetic в источниках doc-2, список поддерживаемых роутеров в TASK-23, раздел «Закон (Испания)» в doc-2 и TASK-19, имена ключей SENTINELA_* в secrets.toml, упоминания Komodo, ship.yml и MairwunNx/infrastructure — вынесено вопросом.
+
+2026-12-19: .github/workflows/ci.yml по образцу coinbeat. На push, pull_request и workflow_dispatch, permissions: contents: read, concurrency с cancel-in-progress. Job check: Bun 1.5.0 (как в Dockerfile), bun install --frozen-lockfile, bun run check и bun run build в web/ (сервер встраивает web/dist, поэтому веб собирается первым), rustup toolchain install по rust-toolchain.toml, Swatinem/rust-cache, cargo fmt --check, cargo clippy --all-targets --locked -- -D warnings, cargo build --locked. Job image: buildx, build-push-action с load и кешем gha, smoke: docker run и до 30 попыток curl /health с проверкой "status":"ok".
+Версии действий — последние мажорные по gh api repos/<action>/releases/latest (2026-12-19): actions/checkout v7.0.1 → @v7, oven-sh/setup-bun v2.2.0 → @v2, Swatinem/rust-cache v2.9.3 → @v2, docker/setup-buildx-action v4.4.1 → @v4, docker/build-push-action v7.4.0 → @v7.
+Проверено локально: те же команды — bun install/check (0 ошибок, 0 предупреждений)/build, cargo fmt --check, clippy -D warnings, cargo build --locked — проходят; docker build . и docker run с curl /health → {"status":"ok","version":"0.1.0"}. YAML разобран Bun.YAML: jobs check (10 шагов) и image (4 шага), триггеры push, pull_request, workflow_dispatch. actionlint локально не запущен: установки нет, а скачивание через go run заблокировал автоматический режим. Сам workflow на GitHub ещё не запускался — критерии #2 и #3 отметить после первого зелёного прогона.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-19T22:07:08Z by @claude
+
+> Публиковать ли MairwunNx/sentinela публичным репозиторием (пункт «Ask me first» инфраструктуры)? Варианты: а) да, после переноса частных деталей в CLAUDE.local.md; б) пока нет.
+
+Answered 2026-12-19T22:07:15Z by @claude
+
+> а) Владелец 2026-12-19: публиковать. Частные детали — в CLAUDE.local.md (вариант «б» вопроса про backlog/). Создание репозитория, переписывание истории и пуш — отдельным шагом, по команде владельца.
+
+### Q2
+
+Asked 2026-12-19T22:07:15Z by @claude
+
+> Критерий #5 (smoke с go2rtc и тестовой камерой ffmpeg testsrc, первый сегмент после постановки на охрану, база прошлого релиза открывается новой версией) требует записи, режима охраны и миграций — их ещё нет. Варианты: а) перенести #5 в TASK-9 (запись) или TASK-14 и закрыть TASK-2 по #1–#4 и #6 — рекомендую; б) держать TASK-2 открытой до этих функций.
+
+### Q3
+
+Asked 2026-12-19T22:07:15Z by @claude
+
+> Старые коммиты содержат прежние частные строки (имя и тип сервера, модель роутера, пути к соседним репозиториям). Варианты: а) перед первым пушем переписать историю git filter-repo по готовому списку замен (хеши всех коммитов изменятся, репозиторий ещё нигде не опубликован) — рекомендую; б) сжать историю в один начальный коммит; в) пушить как есть.
+<!-- SECTION:QUESTIONS:END -->
