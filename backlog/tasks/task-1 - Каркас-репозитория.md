@@ -1,12 +1,15 @@
 ---
 id: TASK-1
 title: Каркас репозитория
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:04:48Z'
+updated_date: '2026-12-19T20:10:07Z'
 field_updated_at:
   content: '2026-12-19T20:04:48.841Z'
+  status: '2026-12-19T20:10:07.964Z'
+  assignee: '2026-12-19T20:10:07.964Z'
 labels:
   - repo
 milestone: m-0
@@ -29,6 +32,9 @@ ordinal: 1000
 workflow_history:
   - at: '2026-12-19T19:44:40Z'
     status: To Do
+  - at: '2026-12-19T20:10:07Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

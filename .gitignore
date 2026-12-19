@@ -1,0 +1,20 @@
+# Rust build output
+/target/
+
+# The web app's dependencies and build, which the binary embeds
+web/node_modules/
+web/dist/
+web/.svelte-kit/
+
+# Local data of a development run
+/data/
+
+*.log
+.DS_Store
+.env
+.env.*
+
+# Notes and settings that stay on the developer's machine
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
