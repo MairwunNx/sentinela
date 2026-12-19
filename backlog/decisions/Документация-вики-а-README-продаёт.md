@@ -1,4 +1,5 @@
 ---
+updated_date: '2026-12-19T22:04:17Z'
 id: decision-16
 title: 'Документация: вики, а README продаёт'
 date: '2026-12-19T20:04:48Z'

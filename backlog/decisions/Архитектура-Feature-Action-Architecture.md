@@ -1,4 +1,5 @@
 ---
+updated_date: '2026-12-19T22:04:16Z'
 id: decision-2
 title: 'Архитектура: Feature-Action Architecture'
 date: '2026-12-19T19:52:15Z'

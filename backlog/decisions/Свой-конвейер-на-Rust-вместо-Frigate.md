@@ -1,4 +1,5 @@
 ---
+updated_date: '2026-12-19T22:04:17Z'
 id: decision-3
 title: Свой конвейер на Rust вместо Frigate
 date: '2026-12-19T19:52:16Z'

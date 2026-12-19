@@ -1,4 +1,5 @@
 ---
+updated_date: '2026-12-19T22:04:17Z'
 id: decision-5
 title: Туннель WireGuard от роутера к серверу
 date: '2026-12-19T19:52:16Z'
