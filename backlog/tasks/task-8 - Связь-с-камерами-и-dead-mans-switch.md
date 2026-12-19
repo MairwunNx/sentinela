@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:50:49Z'
+updated_date: '2026-12-19T23:50:58Z'
 field_updated_at:
   status: '2026-12-19T23:31:31.368Z'
   assignee: '2026-12-19T23:31:31.368Z'
-  content: '2026-12-19T23:50:49.259Z'
+  content: '2026-12-19T23:50:58.468Z'
 labels:
   - core
   - network
@@ -127,6 +127,14 @@ workflow_history:
 
 Адрес go2rtc взят из `[go2rtc] url` (та же структура и проверка, что в TASK-15), а не из своего `link.go2rtc_url`: при слиянии веток одна настройка. Без него потоки не открываются, проверяются только порты камер (предупреждение при старте). Проверено повторно на моке: arm — 5 PUT, disarm — 5 DELETE.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Связь с домом под охраной: в ARMING/ARMED потоки камер открываются через preload go2rtc (`go2rtc.url`), в DISARMED закрываются, перезапуск сервиса их не трогает. Каждые 10 с `check_link` читает счётчики кадров и звука, TCP 554 камер и ping роутера, `entities/link` решает: одна камера молчит 30 с — offline high, все камеры и роутер — critical «No link or no power at home», возврат — online с длительностью. Обрывы хранятся в `service_state`, обрыв кончается только по доказательству, поэтому перезапуск не даёт ни повторной тревоги, ни ложного возврата. Arm с недоступной камерой — 409, `?confirm=true` ставит. Heartbeat на `HEARTBEAT_URL`, состояние связи в `/metrics`, sentinela в compose — в сетевом пространстве wg.
+
+Проверено cargo run с живыми камерами и роутером по LAN и моком API go2rtc 1.11 (сценарии в notes), настоящий go2rtc сервера — только чтение. Открыто: #1 — проверки через сам туннель (нужны sentinela в стеке и permit icmp на роутере, Q2), #8 — preload в настоящем go2rtc (нужно согласие, Q1). Детекторов звука и уведомлений здесь нет: события идут в шину, отправка — TASK-27 и TASK-10.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
