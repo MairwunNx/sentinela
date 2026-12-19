@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "Arming": {
+      "additionalProperties": false,
+      "description": "Arming: the delays before the guard starts and before an entry raises the alarm.",
+      "properties": {
+        "entry_delay_seconds": {
+          "default": 30,
+          "description": "Seconds between motion in an entry zone and the alarm, so you can disarm when you come home.",
+          "format": "uint32",
+          "maximum": 300,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entry_zones": {
+          "default": [
+            "entry"
+          ],
+          "description": "The zones where the entry delay applies, such as the hallway by the front door. Elsewhere the alarm is instant.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exit_delay_seconds": {
+          "default": 60,
+          "description": "Seconds between “arm” and the guard, so you can leave.",
+          "format": "uint32",
+          "maximum": 600,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "CameraAccount": {
+      "additionalProperties": false,
+      "description": "The local account of your cameras, which every camera uses unless it names its own.",
+      "properties": {
+        "password": {
+          "default": null,
+          "description": "The password. Keep it in `CAMERA_PASSWORD` rather than in the file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "user": {
+          "default": null,
+          "description": "The user name. `CAMERA_USER` sets it too.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CameraConfig": {
+      "additionalProperties": false,
+      "description": "One camera.",
+      "properties": {
+        "address": {
+          "default": null,
+          "description": "The camera's host or IP address, with a port if it isn't 554. Give it or `url`, not both.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "default": true,
+          "description": "Off keeps the camera in the file without pulling its stream.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Lower-case letters, digits, and hyphens, such as `hallway`. Alerts and the archive use it.",
+          "type": "string"
+        },
+        "password": {
+          "default": null,
+          "description": "This camera's own password, if it differs from `[camera_account]`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "profile": {
+          "$ref": "#/$defs/CameraProfile",
+          "default": "tapo",
+          "description": "tapo builds the stream paths from `address`, generic takes `url`."
+        },
+        "sub_url": {
+          "default": null,
+          "description": "The full RTSP URL of the substream, if the camera has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "default": null,
+          "description": "The full RTSP URL of the main stream, for a camera without a profile.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "user": {
+          "default": null,
+          "description": "This camera's own user name, if it differs from `[camera_account]`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zones": {
+          "default": [],
+          "description": "The zones the camera watches, such as `entry`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "CameraProfile": {
+      "description": "How Sentinela builds a camera's stream addresses.",
+      "oneOf": [
+        {
+          "const": "tapo",
+          "description": "TP-Link Tapo: `rtsp://<address>:554/stream1` is the main stream, `/stream2` the substream.",
+          "type": "string"
+        },
+        {
+          "const": "generic",
+          "description": "Any RTSP camera: give the full `url`, and `sub_url` if it has a substream.",
+          "type": "string"
+        }
+      ]
+    },
+    "Log": {
+      "additionalProperties": false,
+      "description": "The log on stdout.",
+      "properties": {
+        "level": {
+          "default": "info",
+          "description": "trace, debug, info, warn, or error, or a filter such as `info,sentinela=debug`. `RUST_LOG` wins over it.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Recording": {
+      "additionalProperties": false,
+      "description": "Recording while armed.",
+      "properties": {
+        "budget_gb": {
+          "default": 25.0,
+          "description": "The disk Sentinela may fill with recordings, in gigabytes. The oldest segments no incident holds go first.",
+          "format": "double",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "number"
+        },
+        "buffer_minutes": {
+          "default": 15,
+          "description": "Minutes of the main stream kept in the ring buffer.",
+          "format": "uint32",
+          "maximum": 240,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "incident_retention_days": {
+          "default": 90,
+          "description": "Days an incident's recordings stay.",
+          "format": "uint32",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Server": {
+      "additionalProperties": false,
+      "description": "The HTTP server: the API and the web app.",
+      "properties": {
+        "port": {
+          "default": 8080,
+          "description": "The port to listen on. `SENTINELA_PORT` sets it too.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Storage": {
+      "additionalProperties": false,
+      "description": "Where Sentinela keeps its data.",
+      "properties": {
+        "data_dir": {
+          "default": "data",
+          "description": "The folder for the database and the recordings. The image sets it to `/data`.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Telegram": {
+      "additionalProperties": false,
+      "description": "The Telegram bot that alerts you and takes your commands.",
+      "properties": {
+        "bot_token": {
+          "default": null,
+          "description": "The bot's token from @BotFather. Keep it in `TELEGRAM_BOT_TOKEN` rather than in the file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "users": {
+          "default": [],
+          "description": "Who gets the alerts and may talk to the bot: you, your partner, a neighbour.",
+          "items": {
+            "$ref": "#/$defs/TelegramUser"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TelegramRole": {
+      "description": "What a Telegram user may do.",
+      "oneOf": [
+        {
+          "const": "admin",
+          "description": "Arms, disarms, pauses, and watches.",
+          "type": "string"
+        },
+        {
+          "const": "viewer",
+          "description": "Gets the alerts and watches, changes nothing.",
+          "type": "string"
+        }
+      ]
+    },
+    "TelegramUser": {
+      "additionalProperties": false,
+      "description": "One person the bot serves. Give `id` or `username`: the bot learns the ID of a username at its first /start.",
+      "properties": {
+        "id": {
+          "default": null,
+          "description": "The numeric Telegram user ID.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/TelegramRole",
+          "default": "admin",
+          "description": "admin arms, disarms, and watches; viewer only watches and gets the alerts."
+        },
+        "username": {
+          "default": null,
+          "description": "The Telegram username, with or without the @: 5–32 letters, digits, and underscores.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/MairwunNx/sentinela/main/sentinela.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Sentinela's settings: the code's defaults, then `sentinela.toml`, then the environment.",
+  "properties": {
+    "arming": {
+      "$ref": "#/$defs/Arming",
+      "default": {
+        "entry_delay_seconds": 30,
+        "entry_zones": [
+          "entry"
+        ],
+        "exit_delay_seconds": 60
+      }
+    },
+    "camera_account": {
+      "$ref": "#/$defs/CameraAccount",
+      "default": {
+        "password": null,
+        "user": null
+      }
+    },
+    "cameras": {
+      "default": [],
+      "description": "Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.",
+      "items": {
+        "$ref": "#/$defs/CameraConfig"
+      },
+      "type": "array"
+    },
+    "log": {
+      "$ref": "#/$defs/Log",
+      "default": {
+        "level": "info"
+      }
+    },
+    "recording": {
+      "$ref": "#/$defs/Recording",
+      "default": {
+        "budget_gb": 25.0,
+        "buffer_minutes": 15,
+        "incident_retention_days": 90
+      }
+    },
+    "server": {
+      "$ref": "#/$defs/Server",
+      "default": {
+        "port": 8080
+      }
+    },
+    "storage": {
+      "$ref": "#/$defs/Storage",
+      "default": {
+        "data_dir": "data"
+      }
+    },
+    "telegram": {
+      "$ref": "#/$defs/Telegram",
+      "default": {
+        "bot_token": null,
+        "users": []
+      }
+    }
+  },
+  "title": "sentinela.toml",
+  "type": "object"
+}

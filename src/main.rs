@@ -3,7 +3,6 @@ mod entities;
 mod features;
 mod shared;
 
-#[tokio::main]
-async fn main() {
-    app::run().await;
+fn main() -> std::process::ExitCode {
+    app::main()
 }

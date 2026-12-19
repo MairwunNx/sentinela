@@ -39,6 +39,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo build --locked
+      # sentinela.example.toml points editors at the committed schema, so it must match the code.
+      - name: Check sentinela.schema.json
+        run: ./target/debug/sentinela config schema | diff -u sentinela.schema.json -
 
   image:
     runs-on: ubuntu-latest

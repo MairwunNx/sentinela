@@ -1,0 +1,85 @@
+#:schema https://raw.githubusercontent.com/MairwunNx/sentinela/main/sentinela.schema.json
+#
+# sentinela.toml: every setting of Sentinela in one file. Copy this one to sentinela.toml in the working folder or
+# to /etc/sentinela/sentinela.toml, or point SENTINELA_CONFIG at it. Every key is optional: what the file leaves out
+# keeps the code's default, which the comments show.
+#
+# The environment wins over the file. SENTINELA__<PATH> overrides any key, with a double underscore between the
+# parts and a number for a list's item: SENTINELA__RECORDING__BUDGET_GB=40, SENTINELA__CAMERAS__0__ENABLED=false.
+#
+# ${NAME} takes a value from the environment, ${NAME:-default} gives a fallback when NAME is unset or empty,
+# ${NAME-default} only when it's unset, ${NAME:?message} stops the start when NAME is unset or empty. $${ is a
+# literal ${. Keep secrets in the environment: the bot's token and the cameras' password work under their own
+# names without a line here.
+#
+# `sentinela config check` prints every value with where it comes from, `sentinela config schema` the JSON Schema.
+
+[server]
+port = 8080  # SENTINELA_PORT sets it too
+
+[log]
+level = "info"  # trace | debug | info | warn | error, or a filter such as "info,sentinela=debug". RUST_LOG wins
+
+[storage]
+data_dir = "data"  # the database and the recordings. The image sets /data
+
+[arming]
+exit_delay_seconds = 60   # 0–600: time to leave after you arm
+entry_delay_seconds = 30  # 0–300: time to disarm after motion in an entry zone
+entry_zones = ["entry"]   # elsewhere the alarm is instant
+
+[recording]
+budget_gb = 25                 # 1–100000: the disk recordings may take. The oldest segments no incident holds go first
+buffer_minutes = 15            # 1–240: the main stream's ring buffer
+incident_retention_days = 90   # 1–3650
+
+# The cameras' local account (Tapo: “Camera Account” in the app), used by every camera that names none of its own.
+[camera_account]
+user = "${CAMERA_USER:-}"  # CAMERA_USER sets it without this line too
+# password: CAMERA_PASSWORD, never in the file
+
+# Your cameras, as many as you have. name: lower-case letters, digits, hyphens. A camera that is off or unreachable
+# never holds back the others. CAMERAS=hallway=192.168.1.20,garden=192.168.1.21 (the list the tunnel stack reads)
+# sets the addresses from the environment and adds the cameras the file lacks.
+[[cameras]]
+name = "hallway"
+address = "192.168.1.20"  # host or IP, :port if not 554
+profile = "tapo"          # tapo: rtsp://<address>:554/stream1 and /stream2
+zones = ["entry"]
+enabled = true
+
+[[cameras]]
+name = "garden"
+address = "192.168.1.21"
+enabled = false  # stays here, pulls no stream
+
+# A camera without a profile: the full URLs. user and password override [camera_account] for this camera only.
+[[cameras]]
+name = "garage"
+profile = "generic"
+url = "rtsp://viewer:${GARAGE_PASSWORD:?set GARAGE_PASSWORD}@192.168.1.30:554/live"
+sub_url = "rtsp://viewer:${GARAGE_PASSWORD}@192.168.1.30:554/live-low"
+zones = ["garage"]
+
+# The bot's token: TELEGRAM_BOT_TOKEN, never in the file. Each user takes an id or a username (5–32 letters,
+# digits, underscores, with or without @). The bot learns a username's ID at its first /start.
+# role: admin arms, disarms, and watches. viewer gets the alerts and watches.
+[[telegram.users]]
+id = 123456789
+
+[[telegram.users]]
+username = "@partner_name"
+role = "viewer"
+
+# Profiles: tables laid over the file. SENTINELA_PROFILE picks one, extends stacks one on another.
+# Tables merge key by key, lists replace.
+[profiles.dev]
+log = { level = "debug" }
+storage = { data_dir = "data" }
+
+[profiles.prod]
+storage = { data_dir = "/data" }
+
+[profiles.away]
+extends = "prod"
+arming = { exit_delay_seconds = 120 }
