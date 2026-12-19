@@ -9,6 +9,7 @@
 #   WG_PEER_ADDRESS       the router's tunnel address, 10.77.0.2/32 by default
 #   CAMERAS               your cameras as name=address pairs: CAMERAS=hallway=192.168.1.20,garden=192.168.1.21
 #   CAMERA_USER, CAMERA_PASSWORD   the cameras' local RTSP account
+#   HEARTBEAT_URL         optional: a healthchecks.io check or the like, which tells you when Sentinela goes quiet
 #   TELEGRAM_BOT_TOKEN    the bot's token from @BotFather
 #   TELEGRAM_LOGIN_SECRET the Login Widget's Client Secret from @BotFather, for the sign-in in a browser
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the bucket's keys, with the bucket itself in sentinela.toml
@@ -26,6 +27,9 @@ services:
     cap_add: [NET_ADMIN]
     ports:
       - "51820:51820/udp"
+      # Sentinela shares this namespace, so its port is published here. Your reverse proxy takes it from here.
+      # Never publish 9464: the metrics show whether anyone is home.
+      - "127.0.0.1:8080:8080"
     environment:
       WG_PRIVATE_KEY: ${WG_PRIVATE_KEY:?the server's WireGuard key}
       WG_ADDRESS: ${WG_ADDRESS:-10.77.0.1/24}
@@ -104,6 +108,14 @@ services:
     build: ..
     restart: unless-stopped
     mem_limit: 256m
+    # In wg's namespace too: it reaches go2rtc's API on localhost, and the cameras' RTSP ports and the router
+    # through the tunnel for the link check.
+    network_mode: service:wg
+    depends_on:
+      wg:
+        condition: service_healthy
+      go2rtc:
+        condition: service_started
     # SIGTERM first: Sentinela closes what it records and notes a clean stop well within these seconds.
     stop_grace_period: 10s
     environment:
@@ -116,6 +128,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       DATABASE_URL: ${DATABASE_URL:-}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
     # Your settings: copy sentinela.example.toml to sentinela.toml beside this file.
     configs:
       - source: sentinela
@@ -124,9 +137,6 @@ services:
     # locks don't hold. Snapshots go to the bucket on their own.
     volumes:
       - sentinela-data:/data
-    # Your reverse proxy takes it from here. Never publish 9464: the metrics show whether anyone is home.
-    ports:
-      - "127.0.0.1:8080:8080"
 
 configs:
   sentinela:
