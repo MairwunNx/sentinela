@@ -1,5 +1,5 @@
-# go2rtc for sentinela: copy to go2rtc.yaml. Each camera stream opens once and serves sentinela and the browser.
-# ${NAME} comes from the environment in compose.yaml, so the password stays out of this file.
+# go2rtc for sentinela: copy to go2rtc.yaml. compose.yaml adds a stream pair for each camera in CAMERAS, and
+# the password comes from the environment, so it stays out of this file.
 api:
   listen: ":1984"
 rtsp:
@@ -10,12 +10,10 @@ webrtc:
 srtp:
   listen: ""
 
-# Tapo: stream1 is the main stream, stream2 the substream. Other RTSP cameras use their own paths.
-streams:
-  camera-1: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@${CAMERA_1_HOST}:554/stream1
-  camera-1-sub: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@${CAMERA_1_HOST}:554/stream2
-  camera-2: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@${CAMERA_2_HOST}:554/stream1
-  camera-2-sub: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@${CAMERA_2_HOST}:554/stream2
+# CAMERAS assumes Tapo paths: stream1 is the main stream, stream2 the substream. A camera with other paths goes
+# here instead, under its own name, and its address into CAMERAS as well, so the tunnel lets it through:
+# streams:
+#   porch: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@192.168.1.22:554/h264Preview_01_main
 
 log:
   level: info

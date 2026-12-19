@@ -5,9 +5,14 @@
 # Put the values in a .env file beside this one, copy go2rtc.example.yaml to go2rtc.yaml, then: docker compose up -d
 #   WG_PRIVATE_KEY        the server's key: wg genkey
 #   WG_PEER_PUBLIC_KEY    the router's public key, empty until you have it
-#   WG_PEER_ALLOWED_IPS   the router's tunnel address and each camera's address, e.g. 10.77.0.2/32,192.168.1.20/32
-#   CAMERA_USER, CAMERA_PASSWORD, CAMERA_1_HOST, CAMERA_2_HOST   the cameras' local RTSP account and addresses
+#   WG_PEER_ADDRESS       the router's tunnel address, 10.77.0.2/32 by default
+#   CAMERAS               your cameras as name=address pairs: CAMERAS=hallway=192.168.1.20,garden=192.168.1.21
+#   CAMERA_USER, CAMERA_PASSWORD   the cameras' local RTSP account
 # Pick a tunnel subnet (WG_ADDRESS) that neither your home network nor any Docker network on the server uses.
+#
+# CAMERAS is the one place to add or drop a camera. The tunnel lets exactly these addresses through, and go2rtc
+# opens two streams per camera, <name> (main) and <name>-sub. go2rtc dials a camera only when someone asks for its
+# stream, so a camera that is off fails its own streams and nothing else.
 services:
   wg:
     image: linuxserver/wireguard:1.0.20260223-r0-ls134
@@ -21,22 +26,30 @@ services:
       WG_ADDRESS: ${WG_ADDRESS:-10.77.0.1/24}
       # Empty until the router has its key: the interface comes up without a peer.
       WG_PEER_PUBLIC_KEY: ${WG_PEER_PUBLIC_KEY:-}
-      # The router's tunnel address and the cameras, nothing else.
-      WG_PEER_ALLOWED_IPS: ${WG_PEER_ALLOWED_IPS:-10.77.0.2/32}
+      # The router's tunnel address. The router may send from it and from the cameras' addresses, nothing else.
+      WG_PEER_ADDRESS: ${WG_PEER_ADDRESS:-10.77.0.2/32}
+      CAMERAS: ${CAMERAS:-}
     # wg-quick alone, without the image's s6 and its generated peers. Nothing comes in through the tunnel
     # unless this side asked for it, and the key never reaches the log.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -eu
+        allowed="$$WG_PEER_ADDRESS"
+        for camera in $$(echo "$$CAMERAS" | tr ',' ' '); do
+          name="$${camera%%=*}" address="$${camera#*=}"
+          case "$$name" in ""|*[!a-z0-9-]*) echo "CAMERAS: bad name in $$camera" >&2; exit 1 ;; esac
+          case "$$address" in ""|*[!0-9.]*) echo "CAMERAS: bad address in $$camera" >&2; exit 1 ;; esac
+          allowed="$$allowed,$$address/32"
+        done
         umask 077
         {
           printf '[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = 51820\n' "$$WG_PRIVATE_KEY" "$$WG_ADDRESS"
           printf 'PostUp = iptables -A INPUT -i %%i -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT; iptables -A INPUT -i %%i -j DROP\n'
           if [ -n "$$WG_PEER_PUBLIC_KEY" ]; then
-            printf '\n[Peer]\nPublicKey = %s\nAllowedIPs = %s\n' "$$WG_PEER_PUBLIC_KEY" "$$WG_PEER_ALLOWED_IPS"
+            printf '\n[Peer]\nPublicKey = %s\nAllowedIPs = %s\n' "$$WG_PEER_PUBLIC_KEY" "$$allowed"
           else
-            echo "No router key yet: wg0 has no peer"
+            echo "No router key yet: wg0 has no peer" >&2
           fi
         } > /run/wg0.conf
         wg-quick up /run/wg0.conf
@@ -60,7 +73,23 @@ services:
     environment:
       CAMERA_USER: ${CAMERA_USER:?}
       CAMERA_PASSWORD: ${CAMERA_PASSWORD:?}
-      CAMERA_1_HOST: ${CAMERA_1_HOST:-}
-      CAMERA_2_HOST: ${CAMERA_2_HOST:-}
+      CAMERAS: ${CAMERAS:-}
+    # The streams come from CAMERAS. Their URLs keep ${CAMERA_USER} and ${CAMERA_PASSWORD} for go2rtc to fill in,
+    # so the password stays out of the process list. Tapo: stream1 is the main stream, stream2 the substream.
+    entrypoint: ["/sbin/tini", "--", "/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        streams=/tmp/streams.yaml
+        echo "streams:" > "$$streams"
+        for camera in $$(echo "$$CAMERAS" | tr ',' ' '); do
+          name="$${camera%%=*}" address="$${camera#*=}"
+          case "$$name" in ""|*[!a-z0-9-]*) echo "CAMERAS: bad name in $$camera" >&2; exit 1 ;; esac
+          case "$$address" in ""|*[!0-9.]*) echo "CAMERAS: bad address in $$camera" >&2; exit 1 ;; esac
+          url='rtsp://$${CAMERA_USER}:$${CAMERA_PASSWORD}@'"$$address"':554'
+          printf '  %s: %s/stream1\n  %s-sub: %s/stream2\n' "$$name" "$$url" "$$name" "$$url" >> "$$streams"
+        done
+        exec go2rtc -config /config/go2rtc.yaml -config "$$streams"
     volumes:
       - ./go2rtc.yaml:/config/go2rtc.yaml:ro

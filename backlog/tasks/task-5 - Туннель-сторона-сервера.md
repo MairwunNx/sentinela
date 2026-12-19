@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T20:27:20Z'
+updated_date: '2026-12-19T21:56:17Z'
 field_updated_at:
   status: '2026-12-19T20:09:55.684Z'
   assignee: '2026-12-19T20:09:55.684Z'
-  content: '2026-12-19T20:27:20.192Z'
+  content: '2026-12-19T21:56:17.760Z'
 labels:
   - network
   - infra
@@ -23,6 +23,7 @@ documentation:
 decisions:
   - decision-5
   - decision-4
+  - decision-17
 modified_files:
   - deploy/compose.yaml
   - deploy/go2rtc.example.yaml
@@ -76,6 +77,10 @@ workflow_history:
 5. stacks/sentinela/compose.yaml и go2rtc.yaml, стек в komodo/stacks.toml, строка в README инфраструктуры. Пробный запуск на сервере отдельным проектом без порта.
 6. `platform.py --plan`: если пуш перезапустит существующий сервис, не пушить, а сообщить.
 7. deploy/compose.yaml и deploy/go2rtc.example.yaml в sentinela со строкой в CHANGELOG.md.
+
+8. (2026-12-19, новое требование) Камеры списком: одна переменная CAMERAS (имя=IP через запятую), из неё wg строит AllowedIPs пира (адрес роутера + /32 каждой камеры), go2rtc — по два потока на камеру. Недоступная камера роняет только свои потоки. То же в deploy/ sentinela, решение — в backlog decision.
+
+9. Дождаться SENTINELA_TELEGRAM_BOT_TOKEN (TASK-28), закоммитить его и TELEGRAM_SESSION_STRING одним коммитом, --plan, пуш, деплой стека, логи, free -m, страница ops.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -100,6 +105,27 @@ Sentinela reaches your cameras through a WireGuard tunnel that your router opens
 2. Copy `deploy/go2rtc.example.yaml` to `go2rtc.yaml`. Set `CAMERA_USER`, `CAMERA_PASSWORD`, `CAMERA_1_HOST` and `CAMERA_2_HOST` in `.env`: the cameras' local RTSP account and addresses.
 3. Configure your router as a WireGuard client of the server, then set `WG_PEER_PUBLIC_KEY` to its public key and `WG_PEER_ALLOWED_IPS` to its tunnel address and the cameras' addresses, nothing more.
 4. Run `docker compose up -d`. Until the router's key is set, wg0 comes up without a peer.
+
+2026-12-19: фаервол применён (provision.py <server>, согласие владельца — Q1). API хостера: в правилах <server> — прежние порты, 51820/udp и icmp, применён к серверу. Повторный --plan изменений фаервола не показывает. SSH новым соединением после применения: оба пользователя SSH входят.
+
+2026-12-19, камеры списком (новое требование владельца, decision-17): CAMERA_1_HOST/CAMERA_2_HOST и WG_PEER_ALLOWED_IPS заменены одной переменной CAMERAS («имя=адрес» через запятую) и WG_PEER_ADDRESS. wg строит AllowedIPs = адрес роутера + /32 каждой камеры, go2rtc генерирует при старте /tmp/streams.yaml (два потока на камеру) и читает его вторым -config. Имена пока cam-1 и cam-2: какая камера прихожая, а какая терраса, ещё не известно (TASK-4), адреса — в komodo/stacks.toml и CLAUDE.local.md.
+Пробный стек sentinela-smoke на сервере (без порта, одноразовые ключи, потом удалён):
+- wg show allowed-ips: 10.77.0.2/32 и /32 обеих камер, маршруты к камерам через wg0.
+- /api/streams: cam-1, cam-1-sub, cam-2, cam-2-sub, логин и пароль подставлены (маскируются ***), в ps пароля нет, /tmp/streams.yaml с правами 600 и без пароля.
+- Независимость: в одном go2rtc недоступная камера даёт ошибку «no route to host» только на свой поток, соседний поток (ffmpeg:virtual) отдаёт кадр 35 КБ, API живо.
+- CAMERAS пустой: go2rtc стартует без потоков. Ошибка в списке («Cam 2=x»): wg падает с «CAMERAS: bad name in Cam» и стек не поднимается — ошибку видно сразу.
+- Два -config сливают streams: потоки из go2rtc.yaml и из CAMERAS видны вместе.
+- Память: wg 1,2 МиБ из 32, go2rtc 3,4 МиБ из 256.
+Коммит в <infra>: b5ea97b.
+
+Текст для вики (страница «Tunnel», заменяет прежний):
+Sentinela reaches your cameras through a WireGuard tunnel that your router opens to the server, so you open no port at home. `deploy/compose.yaml` runs WireGuard (`wg`) and go2rtc in one network namespace: only they see your home network. The server publishes one port, UDP 51820.
+1. Generate the server's key with `wg genkey` and put it in `.env` as `WG_PRIVATE_KEY`. The server takes the tunnel address `WG_ADDRESS` (10.77.0.1/24 by default), the router `WG_PEER_ADDRESS` (10.77.0.2/32). Pick a subnet that neither your home network nor Docker uses.
+2. Copy `deploy/go2rtc.example.yaml` to `go2rtc.yaml`. Set `CAMERA_USER` and `CAMERA_PASSWORD` in `.env`: the cameras' local RTSP account.
+3. List your cameras in `CAMERAS` as name=address pairs: `CAMERAS=hallway=192.168.1.20,garden=192.168.1.21`. Each camera gets two streams, `hallway` and `hallway-sub`. The tunnel lets exactly these addresses through. To add or drop a camera, change the list and run `docker compose up -d` again. A camera that is off fails only its own streams.
+4. A camera with RTSP paths other than Tapo's `stream1` and `stream2` goes into `go2rtc.yaml` under `streams:`, and its address into `CAMERAS` too.
+5. Configure your router as a WireGuard client of the server, then set `WG_PEER_PUBLIC_KEY` to its public key.
+6. Run `docker compose up -d`. Until the router's key is set, wg0 comes up without a peer.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -111,9 +137,17 @@ Asked 2026-12-19T20:27:10Z by @claude
 
 > Применить фаервол <server> (UDP 51820) командой `python3 -I scripts/provision.py <server>`? Автоматический режим заблокировал её. План: «open прежние порты, 51820/udp, icmp», DNS без изменений. Варианты: а) разрешить мне запустить — рекомендую; б) запустить самим.
 
+Answered 2026-12-19T21:50:07Z by @user
+
+> а) Разрешено: владелец разрешил мне запустить provision.py <server> (2026-12-19).
+
 ### Q2
 
 Asked 2026-12-19T20:27:10Z by @claude
 
 > Пушить пять коммитов инфраструктуры (de428b9…025af24)? `platform.py --plan`: «Would restart: komodo-core» — новые секреты попадают в core.config.toml, соседние сервисы и стеки не затронуты. Варианты: а) пушить сейчас, Komodo Core перезапустится на несколько секунд — рекомендую; б) отложить до TASK-6, когда будет ключ роутера и адреса камер.
+
+Answered 2026-12-19T21:50:07Z by @user
+
+> а) Пушить сейчас (владелец, 2026-12-19), затем задеплоить стек sentinela.
 <!-- SECTION:QUESTIONS:END -->
