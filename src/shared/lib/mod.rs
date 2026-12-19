@@ -1,7 +1,9 @@
 //! Technical helpers that know no domain term, and the shared error types.
 
+pub mod crypto;
 pub mod errors;
 pub mod expand;
+pub mod rate_limit;
 pub mod secret;
 pub mod sign;
 pub mod time;

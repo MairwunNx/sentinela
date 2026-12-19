@@ -24,6 +24,8 @@ pub struct Config {
     pub cameras: Vec<CameraConfig>,
     pub telegram: Telegram,
     pub notify: Notify,
+    pub web: Web,
+    pub go2rtc: Go2rtc,
 }
 
 /// The HTTP server: the API and the web app.
@@ -270,8 +272,12 @@ fn yes() -> bool {
 pub struct Telegram {
     /// The bot's token from @BotFather. Keep it in `TELEGRAM_BOT_TOKEN` rather than in the file.
     pub bot_token: Option<Secret>,
-    /// Who gets the alerts and may talk to the bot: you, your partner, a neighbour.
+    /// Who gets the alerts and may talk to the bot: you, your partner, a neighbour. The same people sign in to the
+    /// web app, with the same role.
     pub users: Vec<TelegramUser>,
+    /// The Client Secret of “Login Widget” in @BotFather, for the sign-in in a browser. Keep it in
+    /// `TELEGRAM_LOGIN_SECRET` rather than in the file. Without it only the Mini App signs in.
+    pub login_secret: Option<Secret>,
 }
 
 /// One person the bot serves. Give `id` or `username`: the bot learns the ID of a username at its first /start.
@@ -336,4 +342,38 @@ pub struct WebhookConfig {
     /// The least severe notifications it gets: info, warning, or critical.
     #[serde(default)]
     pub min_severity: Severity,
+}
+
+/// The web app and its API: the sign-in through Telegram and the sessions.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Web {
+    /// The address people open, such as `https://sec.example.com`, without a path. The sign-in in a browser
+    /// sends Telegram back to `<public_url>/api/auth/telegram/callback`: register both in @BotFather.
+    pub public_url: Option<String>,
+    /// Days a sign-in lasts.
+    #[schemars(range(min = 1, max = 365))]
+    pub session_days: u32,
+    /// Seconds the Mini App's launch data stays good for a sign-in. Telegram signs it when the Mini App opens.
+    #[schemars(range(min = 60, max = 86400))]
+    pub init_data_max_age_seconds: u32,
+    /// The header that carries the visitor's address when a proxy you trust stands in front, such as
+    /// `CF-Connecting-IP` behind Cloudflare. Empty: the address of the connection. The limit on sign-in attempts
+    /// counts by this address, so never name a header a visitor can set unchecked.
+    pub client_ip_header: Option<String>,
+}
+
+impl Default for Web {
+    fn default() -> Self {
+        Self { public_url: None, session_days: 30, init_data_max_age_seconds: 3600, client_ip_header: None }
+    }
+}
+
+/// go2rtc, the cameras' only client: live video and snapshots come from it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Go2rtc {
+    /// Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video and no
+    /// snapshots.
+    pub url: Option<String>,
 }

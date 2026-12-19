@@ -8,6 +8,16 @@ use rust_embed::RustEmbed;
 #[allow_missing = true]
 struct Assets;
 
+/// The sign-in page, the one page a visitor without a session gets, whatever the path. It takes the Mini App's
+/// launch data, or links to Telegram's sign-in in a browser.
+pub fn login_page() -> Response {
+    let headers = [(header::CACHE_CONTROL, "no-store"), (header::VARY, "Cookie")];
+    match Assets::get("login.html") {
+        Some(page) => ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], headers, page.data).into_response(),
+        None => (StatusCode::UNAUTHORIZED, headers, "Sign in: the web app isn't built, run `bun run build` in web/.").into_response(),
+    }
+}
+
 /// Serves a file of the web app, and `index.html` for any other path, so the app's own router takes it.
 pub async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');

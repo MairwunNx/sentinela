@@ -10,6 +10,7 @@
 #   CAMERAS               your cameras as name=address pairs: CAMERAS=hallway=192.168.1.20,garden=192.168.1.21
 #   CAMERA_USER, CAMERA_PASSWORD   the cameras' local RTSP account
 #   TELEGRAM_BOT_TOKEN    the bot's token from @BotFather
+#   TELEGRAM_LOGIN_SECRET the Login Widget's Client Secret from @BotFather, for the sign-in in a browser
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the bucket's keys, with the bucket itself in sentinela.toml
 #   DATABASE_URL, DATABASE_PASSWORD   only for PostgreSQL or MySQL: without them the database is SQLite on the volume
 # Pick a tunnel subnet (WG_ADDRESS) that neither your home network nor any Docker network on the server uses.
@@ -110,6 +111,7 @@ services:
       CAMERA_PASSWORD: ${CAMERA_PASSWORD:?}
       CAMERAS: ${CAMERAS:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_LOGIN_SECRET: ${TELEGRAM_LOGIN_SECRET:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       DATABASE_URL: ${DATABASE_URL:-}

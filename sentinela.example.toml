@@ -112,6 +112,18 @@ token = "${HA_WEBHOOK_TOKEN:-}"              # optional: Authorization: Bearer �
 language = "es"
 min_severity = "warning"
 
+# The web app signs in the users above, with their roles: the Mini App by itself, a browser through Telegram's
+# sign-in page, which needs public_url and the Login Widget's Client Secret from @BotFather in TELEGRAM_LOGIN_SECRET.
+[web]
+public_url = "https://sec.example.com"  # the address people open, without a path
+session_days = 30                       # 1–365
+init_data_max_age_seconds = 3600        # 60–86400: how old the Mini App's launch data may be
+# client_ip_header = "CF-Connecting-IP" # the visitor's address behind a proxy nobody can get around
+
+# go2rtc's API, for live video and snapshots. Empty: neither.
+[go2rtc]
+url = "http://wg:1984"
+
 # Profiles: tables laid over the file. SENTINELA_PROFILE picks one, extends stacks one on another.
 # Tables merge key by key, lists replace.
 [profiles.dev]

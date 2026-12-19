@@ -1,5 +1,6 @@
 use crate::entities::alarm_trigger::{self, CAN_TRIGGER, Triggers};
 use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::session::{self, Role};
 use crate::shared::infra::db::Db;
 use crate::shared::infra::events::EventKind;
 use crate::shared::lib::errors::AppError;
@@ -17,8 +18,9 @@ impl SetAlarmTriggers {
         Self { db, defaults }
     }
 
-    /// `None` goes back to the config's set.
-    pub async fn run(&self, actor: Actor, kinds: Option<Vec<EventKind>>) -> Result<Triggers, AppError> {
+    /// `None` goes back to the config's set. Only an admin chooses.
+    pub async fn run(&self, actor: Actor, role: Role, kinds: Option<Vec<EventKind>>) -> Result<Triggers, AppError> {
+        session::require_admin(role)?;
         let mut chosen = Vec::new();
         if let Some(kinds) = &kinds {
             if kinds.is_empty() {

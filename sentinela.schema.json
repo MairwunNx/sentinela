@@ -236,6 +236,21 @@
       },
       "type": "object"
     },
+    "Go2rtc": {
+      "additionalProperties": false,
+      "description": "go2rtc, the cameras' only client: live video and snapshots come from it.",
+      "properties": {
+        "url": {
+          "default": null,
+          "description": "Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video and no\nsnapshots.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Language": {
       "description": "The languages the service speaks.",
       "oneOf": [
@@ -449,9 +464,18 @@
           ],
           "writeOnly": true
         },
+        "login_secret": {
+          "default": null,
+          "description": "The Client Secret of “Login Widget” in @BotFather, for the sign-in in a browser. Keep it in\n`TELEGRAM_LOGIN_SECRET` rather than in the file. Without it only the Mini App signs in.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
         "users": {
           "default": [],
-          "description": "Who gets the alerts and may talk to the bot: you, your partner, a neighbour.",
+          "description": "Who gets the alerts and may talk to the bot: you, your partner, a neighbour. The same people sign in to the\nweb app, with the same role.",
           "items": {
             "$ref": "#/$defs/TelegramUser"
           },
@@ -517,6 +541,45 @@
             "string",
             "null"
           ]
+        }
+      },
+      "type": "object"
+    },
+    "Web": {
+      "additionalProperties": false,
+      "description": "The web app and its API: the sign-in through Telegram and the sessions.",
+      "properties": {
+        "client_ip_header": {
+          "default": null,
+          "description": "The header that carries the visitor's address when a proxy you trust stands in front, such as\n`CF-Connecting-IP` behind Cloudflare. Empty: the address of the connection. The limit on sign-in attempts\ncounts by this address, so never name a header a visitor can set unchecked.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "init_data_max_age_seconds": {
+          "default": 3600,
+          "description": "Seconds the Mini App's launch data stays good for a sign-in. Telegram signs it when the Mini App opens.",
+          "format": "uint32",
+          "maximum": 86400,
+          "minimum": 60,
+          "type": "integer"
+        },
+        "public_url": {
+          "default": null,
+          "description": "The address people open, such as `https://sec.example.com`, without a path. The sign-in in a browser\nsends Telegram back to `<public_url>/api/auth/telegram/callback`: register both in @BotFather.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_days": {
+          "default": 30,
+          "description": "Days a sign-in lasts.",
+          "format": "uint32",
+          "maximum": 365,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "type": "object"
@@ -615,6 +678,12 @@
         "url": null
       }
     },
+    "go2rtc": {
+      "$ref": "#/$defs/Go2rtc",
+      "default": {
+        "url": null
+      }
+    },
     "log": {
       "$ref": "#/$defs/Log",
       "default": {
@@ -665,7 +734,17 @@
       "$ref": "#/$defs/Telegram",
       "default": {
         "bot_token": null,
+        "login_secret": null,
         "users": []
+      }
+    },
+    "web": {
+      "$ref": "#/$defs/Web",
+      "default": {
+        "client_ip_header": null,
+        "init_data_max_age_seconds": 3600,
+        "public_url": null,
+        "session_days": 30
       }
     }
   },

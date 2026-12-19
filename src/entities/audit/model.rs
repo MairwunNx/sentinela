@@ -5,7 +5,7 @@ use crate::shared::infra::db::Migration;
 pub enum Actor {
     /// A command or a button from a two-way channel, such as Telegram.
     Bot,
-    #[expect(dead_code, reason = "the web app (TASK-15) sends it")]
+    /// A signed-in person in the web app.
     Web,
     /// The service itself: a delay ended, a detector saw someone.
     System,

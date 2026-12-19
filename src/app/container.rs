@@ -3,38 +3,57 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 
+use crate::entities::camera::Camera;
 use crate::entities::{alarm_trigger, arming, audit, delivery, event, incident, segment, service_state, session};
 use crate::features::{
     advance_mode::AdvanceMode,
     arm::Arm,
+    authenticate::Authenticate,
+    begin_browser_sign_in::BeginBrowserSignIn,
     deliver_notification::{DeliverNotification, Route},
     disarm::Disarm,
+    finish_browser_sign_in::FinishBrowserSignIn,
     handle_event::HandleEvent,
     health::CheckHealth,
     keep_signing_key::KeepSigningKey,
+    list_cameras::ListCameras,
+    list_incidents::ListIncidents,
     pause_alerts::PauseAlerts,
     report_event::ReportEvent,
     resume_guard::ResumeGuard,
     serve_metrics::ServeMetrics,
     set_alarm_triggers::SetAlarmTriggers,
     show_alarm_triggers::ShowAlarmTriggers,
+    show_me::ShowMe,
     show_mode::ShowMode,
+    sign_in_mini_app::SignInMiniApp,
+    sign_out::SignOut,
     snapshot_database::SnapshotDatabase,
     stop_service::StopService,
+    take_snapshot::TakeSnapshot,
+    watch_live::WatchLive,
 };
+use crate::shared::api::rate_limit::Limit;
 use crate::shared::infra::bucket::Bucket;
-use crate::shared::infra::config::{AlarmTrigger, Config, TelegramRole};
+use crate::shared::infra::config::{self, AlarmTrigger, Config, TelegramRole};
 use crate::shared::infra::db::{self, Backend, Db};
 use crate::shared::infra::events::{self, EventKind, EventReceiver, EventSender, Source};
+use crate::shared::infra::go2rtc::Go2rtc;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
 use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
 use crate::shared::infra::sources::local;
 use crate::shared::infra::streams::{NoStreams, StreamControl};
+use crate::shared::infra::telegram_login::TelegramOidc;
+use crate::shared::lib::rate_limit::RateLimit;
 use crate::shared::lib::sign::Signer;
 
 use super::commands::{Commands, Senders};
+
+/// Sign-in attempts in a minute: from one address, and from all together.
+const SIGN_INS_PER_ADDRESS: u32 = 10;
+const SIGN_INS_IN_ALL: u32 = 60;
 
 /// The composition root: wires the layers bottom up, shared, entities, features.
 pub struct Container {
@@ -59,6 +78,18 @@ pub struct Container {
     pub inbox: Option<mpsc::Receiver<Inbound>>,
     pub inbox_sender: mpsc::Sender<Inbound>,
     pub telegram: Option<Arc<Telegram>>,
+    pub authenticate: Arc<Authenticate>,
+    pub sign_in_mini_app: Arc<SignInMiniApp>,
+    pub begin_browser_sign_in: Arc<BeginBrowserSignIn>,
+    pub finish_browser_sign_in: Arc<FinishBrowserSignIn>,
+    pub sign_out: Arc<SignOut>,
+    pub show_me: Arc<ShowMe>,
+    pub list_cameras: Arc<ListCameras>,
+    pub list_incidents: Arc<ListIncidents>,
+    pub take_snapshot: Arc<TakeSnapshot>,
+    pub watch_live: Arc<WatchLive>,
+    /// The limit on sign-in attempts.
+    pub sign_in_limit: Limit,
     /// Only for SQLite with a bucket and `database.snapshot_hours` above 0.
     pub snapshot_database: Option<Arc<SnapshotDatabase>>,
     /// The bus and the sources that feed it, for `app` to start.
@@ -192,8 +223,41 @@ impl Container {
             signer: signer.clone(),
             senders,
         });
+        let users = config.telegram.users.clone();
+        let session_ttl_ms = i64::from(config.web.session_days) * 86_400_000;
+        let oidc = match (&config.telegram.bot_token, &config.telegram.login_secret, &config.web.public_url) {
+            (Some(token), Some(secret), Some(public_url)) => {
+                let client_id = config::bot_id(token.expose()).expect("the config's check reads the bot's number");
+                let redirect_uri = format!("{public_url}/api/auth/telegram/callback");
+                tracing::info!(redirect_uri, "Sign-in in a browser is on");
+                Some((Arc::new(TelegramOidc::new(client_id, secret.clone())), redirect_uri))
+            }
+            _ => None,
+        };
+        let cameras: Vec<Camera> = config.cameras.iter().map(|camera| Camera::from_config(camera, &config.camera_account)).collect();
+        let go2rtc = config.go2rtc.url.as_deref().map(|url| Arc::new(Go2rtc::new(url)));
 
         Ok(Self {
+            authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
+            sign_in_mini_app: Arc::new(SignInMiniApp::new(
+                db.clone(),
+                config.telegram.bot_token.clone(),
+                users.clone(),
+                i64::from(config.web.init_data_max_age_seconds),
+                session_ttl_ms,
+            )),
+            begin_browser_sign_in: Arc::new(BeginBrowserSignIn::new(oidc.clone())),
+            show_me: Arc::new(ShowMe::new(oidc.is_some())),
+            finish_browser_sign_in: Arc::new(FinishBrowserSignIn::new(db.clone(), oidc, users, session_ttl_ms)),
+            sign_out: Arc::new(SignOut::new(db.clone())),
+            list_cameras: Arc::new(ListCameras::new(cameras.clone())),
+            list_incidents: Arc::new(ListIncidents::new(db.clone())),
+            take_snapshot: Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone())),
+            watch_live: Arc::new(WatchLive::new(db.clone(), cameras, go2rtc)),
+            sign_in_limit: Limit {
+                limit: Arc::new(RateLimit::new(SIGN_INS_PER_ADDRESS, SIGN_INS_IN_ALL, 60_000)),
+                client_ip_header: config.web.client_ip_header.clone(),
+            },
             check_health: Arc::new(CheckHealth::new(version)),
             arm,
             disarm,

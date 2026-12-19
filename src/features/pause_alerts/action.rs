@@ -1,5 +1,6 @@
 use crate::entities::arming::{self, ArmingState};
 use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::session::{self, Role};
 use crate::shared::infra::db::Db;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
@@ -17,7 +18,9 @@ impl PauseAlerts {
         Self { db }
     }
 
-    pub async fn run(&self, actor: Actor, minutes: u32) -> Result<ArmingState, AppError> {
+    /// Only an admin pauses.
+    pub async fn run(&self, actor: Actor, role: Role, minutes: u32) -> Result<ArmingState, AppError> {
+        session::require_admin(role)?;
         if minutes > MAX_MINUTES {
             return Err(AppError::InvalidInput(format!("a pause lasts at most {MAX_MINUTES} minutes")));
         }

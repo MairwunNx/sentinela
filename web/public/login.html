@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Sentinela: sign in</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 28rem;
+        margin: 4rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+      a.button {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border-radius: 0.5rem;
+        background: #2aabee;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      #error {
+        color: #d33;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sentinela</h1>
+      <p id="status">Sign in with a Telegram account the service knows.</p>
+      <p><a id="browser" class="button" href="/api/auth/telegram">Sign in with Telegram</a></p>
+      <p id="error" hidden></p>
+    </main>
+    <script>
+      // The one page a visitor without a session gets. Inside Telegram the Mini App's launch data signs in at once,
+      // in a browser the button leads to Telegram's own sign-in page.
+      (async () => {
+        const status = document.getElementById("status");
+        const button = document.getElementById("browser");
+        const error = document.getElementById("error");
+        const fail = (message) => {
+          error.textContent = message;
+          error.hidden = false;
+        };
+        const reason = new URLSearchParams(location.search).get("login_error");
+        if (reason) fail(reason);
+
+        const launch = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData");
+        const initData = launch || sessionStorage.getItem("sentinela-init-data");
+        if (!initData) return;
+        sessionStorage.setItem("sentinela-init-data", initData);
+        button.hidden = true;
+        if (sessionStorage.getItem("sentinela-tried") === initData) {
+          // Signed in, yet back here: the cookie didn't stick, as in Telegram Web's frame.
+          fail("This Telegram client keeps no cookies for the Mini App: open it in the Telegram app on your phone or computer.");
+          return;
+        }
+        status.textContent = "Signing in…";
+        const response = await fetch("/api/auth/mini-app", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ init_data: initData }),
+        });
+        if (response.ok) {
+          sessionStorage.setItem("sentinela-tried", initData);
+          location.reload();
+          return;
+        }
+        sessionStorage.removeItem("sentinela-init-data");
+        const body = await response.json().catch(() => ({}));
+        status.textContent = "Couldn't sign in.";
+        fail(body.error || `The service answered ${response.status}.`);
+      })();
+    </script>
+  </body>
+</html>

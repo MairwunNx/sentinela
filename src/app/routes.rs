@@ -6,14 +6,19 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router, middleware};
 use serde::Serialize;
 
-use crate::features::{arm, disarm, health, pause_alerts, report_event, serve_metrics, set_alarm_triggers, show_alarm_triggers, show_mode};
-use crate::shared::api::{local_only::local_only, web};
+use crate::features::{
+    arm, authenticate, begin_browser_sign_in, disarm, finish_browser_sign_in, health, list_cameras, list_incidents, pause_alerts,
+    report_event, serve_metrics, set_alarm_triggers, show_alarm_triggers, show_me, show_mode, sign_in_mini_app, sign_out, take_snapshot,
+    watch_live,
+};
+use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
 
 use super::container::Container;
 
 /// The public port. Each handler gets only its own action as state. `/local/…` answers only the machine itself,
-/// until the bot and the web app take these commands with a sign-in. Every other path goes to the web app.
+/// `/api/…` only a signed-in visitor, `/api/auth/…` anyone, within a limit. Every other path goes to the web app,
+/// or to the sign-in page without a session.
 pub fn router(container: &Container) -> Router {
     let local = Router::new()
         .route("/local/mode", get(show_mode::handle).with_state(container.show_mode.clone()))
@@ -28,7 +33,42 @@ pub fn router(container: &Container) -> Router {
                 .merge(put(set_alarm_triggers::handle).with_state(container.set_alarm_triggers.clone())),
         )
         .layer(middleware::from_fn(local_only));
-    Router::new().route("/health", get(health::handle).with_state(container.check_health.clone())).merge(local).fallback(web::serve)
+    let sign_in = Router::new()
+        .route("/auth/mini-app", post(sign_in_mini_app::handle).with_state(container.sign_in_mini_app.clone()))
+        .route("/auth/telegram", get(begin_browser_sign_in::handle).with_state(container.begin_browser_sign_in.clone()))
+        .route("/auth/telegram/callback", get(finish_browser_sign_in::handle).with_state(container.finish_browser_sign_in.clone()))
+        .route_layer(middleware::from_fn_with_state(container.sign_in_limit.clone(), rate_limit));
+    let signed_in = Router::new()
+        .route("/me", get(show_me::handle).with_state(container.show_me.clone()))
+        .route("/auth/sign-out", post(sign_out::handle).with_state(container.sign_out.clone()))
+        .route("/mode", get(show_mode::handle).with_state(container.show_mode.clone()))
+        .route("/mode/arm", post(arm::handle_web).with_state(container.arm.clone()))
+        .route("/mode/disarm", post(disarm::handle_web).with_state(container.disarm.clone()))
+        .route("/mode/pause", post(pause_alerts::handle_web).with_state(container.pause_alerts.clone()))
+        .route(
+            "/triggers",
+            get(show_alarm_triggers::handle)
+                .with_state(container.show_alarm_triggers.clone())
+                .merge(put(set_alarm_triggers::handle_web).with_state(container.set_alarm_triggers.clone())),
+        )
+        .route("/cameras", get(list_cameras::handle).with_state(container.list_cameras.clone()))
+        .route("/cameras/{name}/snapshot", get(take_snapshot::handle).with_state(container.take_snapshot.clone()))
+        .route("/cameras/{name}/live", get(watch_live::handle).with_state(container.watch_live.clone()))
+        .route("/incidents", get(list_incidents::handle).with_state(container.list_incidents.clone()))
+        .route_layer(middleware::from_fn(csrf::require_token))
+        .route_layer(middleware::from_fn_with_state(container.authenticate.clone(), authenticate::require_session));
+    let api = sign_in.merge(signed_in).fallback(api_not_found).layer(middleware::from_fn(csrf::same_origin));
+    let site =
+        Router::new().fallback(web::serve).layer(middleware::from_fn_with_state(container.authenticate.clone(), authenticate::gate_site));
+    Router::new()
+        .route("/health", get(health::handle).with_state(container.check_health.clone()))
+        .merge(local)
+        .nest("/api", api)
+        .fallback_service(site)
+}
+
+async fn api_not_found() -> Response {
+    (StatusCode::NOT_FOUND, Json(ErrorBody { error: "no such endpoint".into() })).into_response()
 }
 
 /// The metrics port: Prometheus reads it, no proxy publishes it, because the metrics show the guard's mode.
@@ -46,6 +86,9 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let status = match &self {
             AppError::InvalidInput(_) => StatusCode::BAD_REQUEST,
+            AppError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            AppError::Forbidden(_) => StatusCode::FORBIDDEN,
+            AppError::NotFound(_) => StatusCode::NOT_FOUND,
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::Db(error) => {
                 tracing::error!("The database failed: {error}");

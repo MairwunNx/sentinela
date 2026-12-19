@@ -4,6 +4,7 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 use crate::entities::audit::Actor;
+use crate::entities::session::Role;
 use crate::features::{arm, disarm, pause_alerts, show_mode};
 use crate::shared::infra::notify::{Command, Inbound, Input, Language, Permission, Text};
 use crate::shared::lib::errors::AppError;
@@ -70,10 +71,14 @@ impl Commands {
             return text.get(language).to_owned();
         }
         tracing::info!(channel, sender, ?command, "Command");
+        let role = match permission {
+            Permission::Control => Role::Admin,
+            Permission::Watch => Role::Viewer,
+        };
         let result = match command {
-            Command::Arm => arm::command(&self.arm, Actor::Bot).await,
-            Command::Disarm => disarm::command(&self.disarm, Actor::Bot).await,
-            Command::Mute { minutes } => pause_alerts::command(&self.pause_alerts, Actor::Bot, minutes).await,
+            Command::Arm => arm::command(&self.arm, Actor::Bot, role).await,
+            Command::Disarm => disarm::command(&self.disarm, Actor::Bot, role).await,
+            Command::Mute { minutes } => pause_alerts::command(&self.pause_alerts, Actor::Bot, role, minutes).await,
             Command::Status => show_mode::command(&self.show_mode).await,
             Command::Snapshots | Command::Ack => Ok(Text::new(
                 "Not yet: this comes with the bot.",

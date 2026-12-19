@@ -9,8 +9,11 @@ repository = "https://github.com/MairwunNx/sentinela"
 publish = false
 
 [dependencies]
-axum = "=0.8.9"
+aws-lc-rs = "=1.20.0"
+axum = { version = "=0.8.9", features = ["ws"] }
+base64 = "=0.23.1"
 frankenstein = { version = "=0.54.0", default-features = false, features = ["client-reqwest"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "=0.4.4"
 hmac = "=0.13.0"
 object_store = { version = "=0.14.3", default-features = false, features = ["aws"] }
@@ -23,6 +26,7 @@ serde_path_to_error = "=0.1.20"
 sha2 = "=0.11.3"
 sqlx = { version = "=0.9.1", default-features = false, features = ["any", "mysql", "postgres", "runtime-tokio", "sqlite-bundled", "tls-rustls-aws-lc-rs"] }
 tokio = { version = "=1.54.2", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = "=0.29.0"
 toml = "=1.2.3"
 tracing = "=0.1.45"
 tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }

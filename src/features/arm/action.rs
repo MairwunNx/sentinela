@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::entities::arming::{self, ArmingState, Command, Delays};
 use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::session::{self, Role};
 use crate::shared::infra::db::Db;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::streams::StreamControl;
@@ -21,7 +22,9 @@ impl Arm {
         Self { db, delays, streams, metrics }
     }
 
-    pub async fn run(&self, actor: Actor) -> Result<ArmingState, AppError> {
+    /// Only an admin arms.
+    pub async fn run(&self, actor: Actor, role: Role) -> Result<ArmingState, AppError> {
+        session::require_admin(role)?;
         let now = now_ms();
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;

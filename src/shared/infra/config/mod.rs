@@ -18,7 +18,7 @@ use crate::shared::infra::db::Backend;
 use crate::shared::lib::expand::expand;
 use crate::shared::lib::tree::{self, Step};
 
-pub use model::{AlarmTrigger, CameraAccount, CameraConfig, CameraProfile, Config, Storage, TelegramRole};
+pub use model::{AlarmTrigger, CameraAccount, CameraConfig, CameraProfile, Config, Storage, TelegramRole, TelegramUser};
 
 /// The environment, as a map, so a load reads no global state.
 pub type Env = BTreeMap<String, String>;
@@ -32,11 +32,12 @@ pub fn environment() -> Env {
 pub const DEFAULT_PATHS: [&str; 2] = ["sentinela.toml", "/etc/sentinela/sentinela.toml"];
 
 /// Variables under their own names, each the same as a `SENTINELA__` one. `CAMERAS` is handled apart.
-const OWN_NAMES: [(&str, &str); 8] = [
+const OWN_NAMES: [(&str, &str); 9] = [
     ("SENTINELA_PORT", "server.port"),
     ("CAMERA_USER", "camera_account.user"),
     ("CAMERA_PASSWORD", "camera_account.password"),
     ("TELEGRAM_BOT_TOKEN", "telegram.bot_token"),
+    ("TELEGRAM_LOGIN_SECRET", "telegram.login_secret"),
     ("AWS_ACCESS_KEY_ID", "storage.access_key_id"),
     ("AWS_SECRET_ACCESS_KEY", "storage.secret_access_key"),
     ("DATABASE_URL", "database.url"),
@@ -439,6 +440,7 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     for secret in [
         &mut config.camera_account.password,
         &mut config.telegram.bot_token,
+        &mut config.telegram.login_secret,
         &mut storage.access_key_id,
         &mut storage.secret_access_key,
         &mut config.database.password,
@@ -458,6 +460,7 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
         return Err("database.url: holds a password, and database.password gives another: keep one, in DATABASE_PASSWORD".into());
     }
     database.url = Some(url);
+    validate_web(&mut config, warnings)?;
     let storage = &config.storage;
     let set = [storage.endpoint.is_some(), storage.bucket.is_some(), storage.access_key_id.is_some(), storage.secret_access_key.is_some()];
     if set.contains(&true) && set.contains(&false) {
@@ -468,6 +471,54 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
         warnings.push("storage: no bucket yet, so recordings only wait in the upload queue".into());
     }
     Ok(config)
+}
+
+/// The web app's address, the header with the visitor's address, go2rtc, and what the sign-in needs.
+fn validate_web(config: &mut Config, warnings: &mut Vec<String>) -> Result<(), String> {
+    let web = &mut config.web;
+    web.public_url = web.public_url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
+    if let Some(url) = &web.public_url {
+        let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"));
+        match rest {
+            None => return Err("web.public_url: must start with https://, or http:// for a test on your own machine".into()),
+            Some(host) if host.is_empty() || host.contains(['/', '?', '#', '@', ' ']) => {
+                return Err("web.public_url: the scheme and the host only, such as https://sec.example.com".into());
+            }
+            Some(_) => {}
+        }
+    }
+    web.client_ip_header = web.client_ip_header.take().map(|name| name.trim().to_ascii_lowercase()).filter(|name| !name.is_empty());
+    if let Some(name) = &web.client_ip_header
+        && !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return Err(format!("web.client_ip_header: {name:?} isn't a header's name"));
+    }
+    let go2rtc = &mut config.go2rtc;
+    go2rtc.url = go2rtc.url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
+    if let Some(url) = &go2rtc.url
+        && !(url.starts_with("http://") || url.starts_with("https://"))
+    {
+        return Err("go2rtc.url: must start with http:// or https://".into());
+    }
+    let telegram = &config.telegram;
+    if let Some(token) = &telegram.bot_token
+        && bot_id(token.expose()).is_none()
+    {
+        return Err("telegram.bot_token: isn't a token from @BotFather, which starts with the bot's number and a colon".into());
+    }
+    if telegram.users.is_empty() {
+        warnings.push("telegram.users: nobody is listed, so nobody can sign in to the web app".into());
+    } else if telegram.bot_token.is_none() {
+        warnings.push("telegram.bot_token: unset, so nobody can sign in to the web app".into());
+    } else if telegram.login_secret.is_some() && config.web.public_url.is_none() {
+        warnings.push("web.public_url: unset, so the sign-in in a browser is off: only the Mini App signs in".into());
+    }
+    Ok(())
+}
+
+/// The bot's number: the part of its token before the colon.
+pub fn bot_id(token: &str) -> Option<i64> {
+    token.split_once(':').and_then(|(id, _)| id.parse::<i64>().ok()).filter(|id| *id > 0)
 }
 
 /// `info`, or directives such as `info,sentinela=debug`: each a level or `target=level`.

@@ -3,6 +3,12 @@
 pub enum AppError {
     /// The input breaks a rule. The app answers 400.
     InvalidInput(String),
+    /// No sign-in, or one that ended. The app answers 401.
+    Unauthorized(String),
+    /// Signed in, but the role doesn't allow it. The app answers 403.
+    Forbidden(String),
+    /// No such thing, such as a camera nobody listed. The app answers 404.
+    NotFound(String),
     /// The request clashes with the current state, such as arming twice. The app answers 409.
     Conflict(String),
     /// The database failed. The app answers 500.
@@ -20,7 +26,11 @@ impl From<sqlx::Error> for AppError {
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidInput(message) | Self::Conflict(message) => f.write_str(message),
+            Self::InvalidInput(message)
+            | Self::Unauthorized(message)
+            | Self::Forbidden(message)
+            | Self::NotFound(message)
+            | Self::Conflict(message) => f.write_str(message),
             Self::Db(error) => write!(f, "the database failed: {error}"),
             Self::Upstream(message) => write!(f, "{message}"),
         }

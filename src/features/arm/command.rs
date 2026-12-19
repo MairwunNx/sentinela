@@ -1,13 +1,14 @@
 use super::action::Arm;
 use crate::entities::arming::Mode;
 use crate::entities::audit::Actor;
+use crate::entities::session::Role;
 use crate::shared::infra::notify::Text;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
 
 /// `/arm` from any two-way channel: the same action as `POST /local/arm`.
-pub async fn command(arm: &Arm, actor: Actor) -> Result<Text, AppError> {
-    let state = arm.run(actor).await?;
+pub async fn command(arm: &Arm, actor: Actor, role: Role) -> Result<Text, AppError> {
+    let state = arm.run(actor, role).await?;
     Ok(match (state.mode, state.deadline) {
         (Mode::Arming, Some(deadline)) => {
             let seconds = (deadline - now_ms()).max(0) / 1000;

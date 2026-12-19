@@ -1,14 +1,12 @@
-//! Sign-in sessions of the web app (TASK-15). The schema comes now, the DAL with the sign-in.
+//! Sign-in sessions of the web app: who signed in, with which role, until when. The browser holds a random token,
+//! the table only its SHA-256, so a copy of the database opens no session.
 
-use crate::shared::infra::db::Migration;
+mod dal;
+mod lib;
+mod model;
 
-pub const MIGRATIONS: [Migration; 1] = [Migration {
-    id: "2026-12-20-sessions",
-    statements: &["CREATE TABLE sessions (
-        id VARCHAR(128) PRIMARY KEY,
-        user_id BIGINT NOT NULL,
-        role VARCHAR(16) NOT NULL,
-        created_at BIGINT NOT NULL,
-        expires_at BIGINT NOT NULL
-    )"],
-}];
+pub use dal::{delete, read};
+pub use lib::access::{require_admin, role_of};
+pub use lib::open::{Opened, open};
+pub use lib::queries::delete_expired;
+pub use model::{MIGRATIONS, Role, SignedIn};
