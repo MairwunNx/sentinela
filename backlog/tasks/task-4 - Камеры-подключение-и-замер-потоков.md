@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T20:11:43Z'
+updated_date: '2026-12-19T20:54:34Z'
 field_updated_at:
   status: '2026-12-19T20:09:58.781Z'
   assignee: '2026-12-19T20:09:58.781Z'
-  content: '2026-12-19T20:11:43.128Z'
+  content: '2026-12-19T20:54:34.495Z'
 labels:
   - hardware
 milestone: m-0
@@ -103,6 +103,8 @@ system configuration save
 ## Текст для вики (страница «Cameras» / «Tapo setup»)
 
 Появится после замеров: модель, прошивка, URL потоков, кодеки, битрейт и бюджет диска. Сейчас поведение, конфиг и установка не менялись.
+
+2026-12-19: обе камеры в Wi-Fi (адреса и MAC в CLAUDE.local.md). Отвечает только 443, RTSP 554 и ONVIF 2020 закрыты: в приложении ещё не включены Camera Account и Third-Party Compatibility.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
