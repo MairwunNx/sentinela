@@ -16,6 +16,13 @@ struct State {
     mode: String,
     transitions: BTreeMap<(String, String), u64>,
     events: BTreeMap<String, u64>,
+    gauges: BTreeMap<&'static str, Gauge>,
+}
+
+/// A gauge any part of the service sets: its help line and a value for each set of labels.
+struct Gauge {
+    help: &'static str,
+    series: BTreeMap<String, f64>,
 }
 
 impl Metrics {
@@ -38,6 +45,14 @@ impl Metrics {
         *self.lock().events.entry(kind.to_owned()).or_default() += 1;
     }
 
+    /// Sets one series of a gauge. `labels` are name and value pairs, such as `[("camera", "hallway")]`.
+    pub fn set_gauge(&self, name: &'static str, help: &'static str, labels: &[(&str, &str)], value: f64) {
+        let labels = labels.iter().map(|(label, value)| format!("{label}=\"{}\"", escape(value))).collect::<Vec<_>>().join(",");
+        let mut state = self.lock();
+        let gauge = state.gauges.entry(name).or_insert_with(|| Gauge { help, series: BTreeMap::new() });
+        gauge.series.insert(labels, value);
+    }
+
     pub fn render(&self) -> String {
         let state = self.lock();
         let mut out = String::new();
@@ -55,6 +70,12 @@ impl Metrics {
         for kind in &self.kinds {
             let _ = writeln!(out, "sentinela_events_total{{kind=\"{kind}\"}} {}", state.events.get(*kind).copied().unwrap_or(0));
         }
+        for (name, gauge) in &state.gauges {
+            let _ = writeln!(out, "# HELP {name} {}\n# TYPE {name} gauge", gauge.help);
+            for (labels, value) in &gauge.series {
+                let _ = if labels.is_empty() { writeln!(out, "{name} {value}") } else { writeln!(out, "{name}{{{labels}}} {value}") };
+            }
+        }
         out.push_str("# HELP sentinela_build_info The running version.\n# TYPE sentinela_build_info gauge\n");
         let _ = writeln!(out, "sentinela_build_info{{version=\"{}\"}} 1", env!("CARGO_PKG_VERSION"));
         out
@@ -63,4 +84,9 @@ impl Metrics {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+}
+
+/// A label's value in Prometheus' text format.
+fn escape(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
 }

@@ -32,7 +32,7 @@ pub fn environment() -> Env {
 pub const DEFAULT_PATHS: [&str; 2] = ["sentinela.toml", "/etc/sentinela/sentinela.toml"];
 
 /// Variables under their own names, each the same as a `SENTINELA__` one. `CAMERAS` is handled apart.
-const OWN_NAMES: [(&str, &str); 9] = [
+const OWN_NAMES: [(&str, &str); 10] = [
     ("SENTINELA_PORT", "server.port"),
     ("CAMERA_USER", "camera_account.user"),
     ("CAMERA_PASSWORD", "camera_account.password"),
@@ -42,6 +42,7 @@ const OWN_NAMES: [(&str, &str); 9] = [
     ("AWS_SECRET_ACCESS_KEY", "storage.secret_access_key"),
     ("DATABASE_URL", "database.url"),
     ("DATABASE_PASSWORD", "database.password"),
+    ("HEARTBEAT_URL", "link.heartbeat_url"),
 ];
 
 /// Why the start stops. The message names the field's path and never a secret's value.
@@ -444,10 +445,32 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
         &mut storage.access_key_id,
         &mut storage.secret_access_key,
         &mut config.database.password,
+        &mut config.link.heartbeat_url,
     ] {
         *secret = secret.take().filter(|secret| !secret.expose().is_empty());
     }
     config.camera_account.user = config.camera_account.user.take().filter(|user| !user.is_empty());
+    let link = &mut config.link;
+    if !(link.go2rtc_url.starts_with("http://") || link.go2rtc_url.starts_with("https://")) {
+        return Err("link.go2rtc_url: must start with http:// or https://".into());
+    }
+    link.router = link.router.take().map(|router| router.trim().to_owned()).filter(|router| !router.is_empty());
+    if let Some(router) = &link.router
+        && router.parse::<std::net::Ipv4Addr>().is_err()
+    {
+        return Err(format!("link.router: {router:?} must be an IPv4 address, such as 10.77.0.2"));
+    }
+    if let Some(url) = &link.heartbeat_url
+        && !(url.expose().starts_with("https://") || url.expose().starts_with("http://"))
+    {
+        return Err("link.heartbeat_url: must start with https:// or http://".into());
+    }
+    if link.lost_seconds < link.check_seconds * 2 {
+        return Err(format!(
+            "link.lost_seconds: {} is less than two checks of {} s, so one late answer would count as a lost link",
+            link.lost_seconds, link.check_seconds
+        ));
+    }
     let database = &mut config.database;
     let url = database.url.take().map(|url| url.trim().to_owned()).filter(|url| !url.is_empty());
     let url = url.unwrap_or_else(|| format!("sqlite://{}/sentinela.db", config.storage.data_dir.trim_end_matches('/')));

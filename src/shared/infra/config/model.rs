@@ -19,6 +19,7 @@ pub struct Config {
     pub arming: Arming,
     pub alarm: Alarm,
     pub recording: Recording,
+    pub link: Link,
     pub camera_account: CameraAccount,
     /// Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.
     pub cameras: Vec<CameraConfig>,
@@ -202,6 +203,45 @@ pub struct Recording {
 impl Default for Recording {
     fn default() -> Self {
         Self { buffer_minutes: 15 }
+    }
+}
+
+/// The link to your home: the cameras' streams through go2rtc, their RTSP port, and the router at the far end of
+/// the tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera
+/// and the router at once means no link or no power at home.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Link {
+    /// go2rtc's API, which opens the streams while the home is guarded and closes them when it isn't. Each
+    /// camera's streams are `<name>` and `<name>-sub` there.
+    pub go2rtc_url: String,
+    /// Seconds between checks of every camera and the router.
+    #[schemars(range(min = 2, max = 300))]
+    pub check_seconds: u32,
+    /// Seconds of silence before a camera or the router counts as lost.
+    #[schemars(range(min = 10, max = 3600))]
+    pub lost_seconds: u32,
+    /// The router's IP address in the tunnel, such as `10.77.0.2`, which must answer a ping. Empty checks only
+    /// the cameras.
+    pub router: Option<String>,
+    /// A URL Sentinela calls every `heartbeat_seconds` while it runs, such as a healthchecks.io check, which
+    /// tells you when the calls stop. `HEARTBEAT_URL` sets it too.
+    pub heartbeat_url: Option<Secret>,
+    /// Seconds between heartbeats.
+    #[schemars(range(min = 10, max = 3600))]
+    pub heartbeat_seconds: u32,
+}
+
+impl Default for Link {
+    fn default() -> Self {
+        Self {
+            go2rtc_url: "http://127.0.0.1:1984".into(),
+            check_seconds: 10,
+            lost_seconds: 30,
+            router: None,
+            heartbeat_url: None,
+            heartbeat_seconds: 60,
+        }
     }
 }
 

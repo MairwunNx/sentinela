@@ -15,6 +15,10 @@ pub struct Camera {
     pub main: Secret,
     /// The substream's URL, if the camera has one.
     pub sub: Option<Secret>,
+    /// `host:port` of its RTSP server, without the account: what the link check connects to.
+    pub rtsp_address: String,
+    /// go2rtc's names of its streams: `<name>` for the main one, `<name>-sub` for the substream.
+    pub streams: Vec<String>,
 }
 
 impl Camera {
@@ -32,7 +36,14 @@ impl Camera {
             }
             (None, _, _) => unreachable!("the config's check requires an address or a url"),
         };
+        let rtsp_address = rtsp_address(&main);
+        let mut streams = vec![config.name.clone()];
+        if sub.is_some() {
+            streams.push(format!("{}-sub", config.name));
+        }
         Self {
+            rtsp_address,
+            streams,
             name: config.name.clone(),
             enabled: config.enabled,
             zones: config.zones.clone(),
@@ -41,6 +52,15 @@ impl Camera {
             sub: sub.map(Secret::new),
         }
     }
+}
+
+/// The host and port of an RTSP URL, 554 when it names none.
+fn rtsp_address(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    let has_port = host.rsplit_once(':').is_some_and(|(_, port)| port.bytes().all(|byte| byte.is_ascii_digit()) && !host.ends_with(']'));
+    if has_port { host.to_owned() } else { format!("{host}:554") }
 }
 
 /// `user:password@` with both parts percent-encoded, or nothing without a user.

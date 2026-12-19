@@ -1,15 +1,19 @@
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 
 use crate::entities::camera::Camera;
+use crate::entities::link::LinkBoard;
 use crate::entities::{alarm_trigger, arming, audit, delivery, event, incident, segment, service_state, session};
 use crate::features::{
     advance_mode::AdvanceMode,
     arm::Arm,
     authenticate::Authenticate,
     begin_browser_sign_in::BeginBrowserSignIn,
+    check_link::CheckLink,
     deliver_notification::{DeliverNotification, Route},
     disarm::Disarm,
     finish_browser_sign_in::FinishBrowserSignIn,
@@ -21,6 +25,7 @@ use crate::features::{
     pause_alerts::PauseAlerts,
     report_event::ReportEvent,
     resume_guard::ResumeGuard,
+    send_heartbeat::SendHeartbeat,
     serve_metrics::ServeMetrics,
     set_alarm_triggers::SetAlarmTriggers,
     show_alarm_triggers::ShowAlarmTriggers,
@@ -39,12 +44,13 @@ use crate::shared::infra::config::{self, AlarmTrigger, Config, TelegramRole};
 use crate::shared::infra::db::{self, Backend, Db};
 use crate::shared::infra::events::{self, EventKind, EventReceiver, EventSender, Source};
 use crate::shared::infra::go2rtc::Go2rtc;
+use crate::shared::infra::heartbeat::Heartbeat;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
 use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
 use crate::shared::infra::sources::local;
-use crate::shared::infra::streams::{NoStreams, StreamControl};
+use crate::shared::infra::streams::{Go2rtcStreams, StreamControl};
 use crate::shared::infra::telegram_login::TelegramOidc;
 use crate::shared::lib::rate_limit::RateLimit;
 use crate::shared::lib::sign::Signer;
@@ -90,6 +96,10 @@ pub struct Container {
     pub watch_live: Arc<WatchLive>,
     /// The limit on sign-in attempts.
     pub sign_in_limit: Limit,
+    /// The link check and how often it runs.
+    pub check_link: (Arc<CheckLink>, Duration),
+    /// The heartbeat and its period, when `link.heartbeat_url` is set.
+    pub send_heartbeat: Option<(Arc<SendHeartbeat>, Duration)>,
     /// Only for SQLite with a bucket and `database.snapshot_hours` above 0.
     pub snapshot_database: Option<Arc<SnapshotDatabase>>,
     /// The bus and the sources that feed it, for `app` to start.
@@ -125,7 +135,19 @@ impl Container {
 
         let metrics =
             Arc::new(Metrics::new(arming::Mode::ALL.map(arming::Mode::as_str).to_vec(), EventKind::ALL.map(EventKind::as_str).to_vec()));
-        let streams: Arc<dyn StreamControl> = Arc::new(NoStreams);
+        let watched: Vec<Camera> = config
+            .cameras
+            .iter()
+            .filter(|camera| camera.enabled)
+            .map(|camera| Camera::from_config(camera, &config.camera_account))
+            .collect();
+        let link = &config.link;
+        let stream_names = watched.iter().flat_map(|camera| camera.streams.clone()).collect();
+        let streams: Arc<dyn StreamControl> = Arc::new(Go2rtcStreams::new(Go2rtc::new(&link.go2rtc_url), stream_names));
+        let router: Option<IpAddr> =
+            link.router.as_deref().map(|router| router.parse().expect("the config's check takes only an IP address"));
+        let board = Arc::new(LinkBoard::new(watched.iter().map(|camera| camera.name.clone()).collect(), router.is_some()));
+        let (bus, bus_out) = events::bus();
         let signing_key = KeepSigningKey::new(db.clone()).run().await.map_err(|error| format!("Can't keep the signing key: {error}"))?;
         let signer = Arc::new(Signer::new(signing_key.as_bytes()));
         let (outbox, outbox_receiver) = outbox();
@@ -211,7 +233,7 @@ impl Container {
             _ => None,
         };
 
-        let arm = Arc::new(Arm::new(db.clone(), delays.clone(), streams.clone(), metrics.clone()));
+        let arm = Arc::new(Arm::new(db.clone(), delays.clone(), streams.clone(), board.clone(), metrics.clone()));
         let disarm = Arc::new(Disarm::new(db.clone(), delays.clone(), streams.clone(), metrics.clone()));
         let pause_alerts = Arc::new(PauseAlerts::new(db.clone()));
         let show_mode = Arc::new(ShowMode::new(db.clone()));
@@ -269,6 +291,22 @@ impl Container {
             handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), outbox, signer, default_triggers)),
             report_event: Arc::new(ReportEvent::new(local_inbox)),
             resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone())),
+            check_link: (
+                Arc::new(CheckLink::new(
+                    db.clone(),
+                    watched,
+                    router,
+                    Duration::from_secs(link.lost_seconds.into()),
+                    streams.clone(),
+                    board,
+                    bus.clone(),
+                    metrics.clone(),
+                )),
+                Duration::from_secs(link.check_seconds.into()),
+            ),
+            send_heartbeat: link.heartbeat_url.clone().map(|url| {
+                (Arc::new(SendHeartbeat::new(Heartbeat::new(url), metrics.clone())), Duration::from_secs(link.heartbeat_seconds.into()))
+            }),
             stop_service: Arc::new(StopService::new(db.clone(), streams)),
             serve_metrics: Arc::new(ServeMetrics::new(metrics)),
             deliver_notification: Arc::new(DeliverNotification::new(db, routes)),
@@ -278,7 +316,7 @@ impl Container {
             inbox_sender,
             telegram,
             snapshot_database,
-            bus: Some(events::bus()),
+            bus: Some((bus, bus_out)),
             sources: vec![Box::new(local_source)],
         })
     }

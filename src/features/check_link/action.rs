@@ -1,0 +1,217 @@
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::task::JoinSet;
+
+use super::db::outages;
+use crate::entities::arming;
+use crate::entities::camera::Camera;
+use crate::entities::link::{self, LinkBoard, LinkState, Notice, OUTAGE_PREFIX, Outage};
+use crate::entities::service_state;
+use crate::shared::infra::db::Db;
+use crate::shared::infra::events::{Event, EventKind, EventSender};
+use crate::shared::infra::metrics::Metrics;
+use crate::shared::infra::probe;
+use crate::shared::infra::streams::{StreamControl, Traffic};
+use crate::shared::lib::errors::AppError;
+use crate::shared::lib::time::now_ms;
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// One check of the link: keeps the streams in line with the mode, reads when each camera last sent a frame and a
+/// sound, connects to each camera's RTSP port, and pings the router in the tunnel. While the home is guarded, a
+/// link lost or back goes to the event bus.
+pub struct CheckLink {
+    db: Db,
+    cameras: Vec<Camera>,
+    router: Option<IpAddr>,
+    lost_ms: i64,
+    streams: Arc<dyn StreamControl>,
+    board: Arc<LinkBoard>,
+    bus: EventSender,
+    metrics: Arc<Metrics>,
+}
+
+impl CheckLink {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        db: Db,
+        cameras: Vec<Camera>,
+        router: Option<IpAddr>,
+        lost: Duration,
+        streams: Arc<dyn StreamControl>,
+        board: Arc<LinkBoard>,
+        bus: EventSender,
+        metrics: Arc<Metrics>,
+    ) -> Self {
+        Self { db, cameras, router, lost_ms: lost.as_millis() as i64, streams, board, bus, metrics }
+    }
+
+    pub async fn run(&self) -> Result<(), AppError> {
+        let mut tx = self.db.begin().await?;
+        let guarding = arming::read(&mut tx).await?.mode.guards();
+        let mut state = self.board.read();
+        if !state.restored {
+            state.outages = outages::list(&mut tx).await?;
+            state.restored = true;
+        }
+        tx.commit().await?;
+
+        let traffic = match self.streams.sync().await {
+            Ok(traffic) => traffic,
+            Err(error) => {
+                tracing::warn!("Can't read the streams: {error}");
+                Vec::new()
+            }
+        };
+        let (ports, router) = self.probe().await;
+        let now = now_ms();
+        self.observe(&mut state, guarding, &traffic, &ports, router, now);
+
+        let (next, notices) = if guarding {
+            link::follow(&state, now, self.lost_ms)
+        } else {
+            // Disarmed, a silent camera is no outage: whatever was open ends without a word.
+            (Vec::new(), Vec::new())
+        };
+        self.keep(&state.outages, &next).await?;
+        state.outages = next;
+        self.measure(&state, now);
+        self.board.write(state);
+        for notice in notices {
+            self.announce(notice, now).await;
+        }
+        Ok(())
+    }
+
+    /// Each camera's RTSP port and the router's ping, all at once.
+    async fn probe(&self) -> (Vec<bool>, Option<bool>) {
+        let mut ports = JoinSet::new();
+        for (index, camera) in self.cameras.iter().enumerate() {
+            let address = camera.rtsp_address.clone();
+            ports.spawn(async move { (index, probe::tcp(&address, PROBE_TIMEOUT).await) });
+        }
+        let router = match self.router {
+            Some(router) => match probe::ping(router, PROBE_TIMEOUT).await {
+                Ok(up) => Some(up),
+                Err(error) => {
+                    tracing::warn!("Can't ping the router: {error}");
+                    Some(false)
+                }
+            },
+            None => None,
+        };
+        let mut up = vec![false; self.cameras.len()];
+        while let Some(Ok((index, answered))) = ports.join_next().await {
+            up[index] = answered;
+        }
+        (up, router)
+    }
+
+    /// Writes what the checks saw into the state: new packets move a camera's last frame and sound.
+    fn observe(&self, state: &mut LinkState, guarding: bool, traffic: &[Traffic], ports: &[bool], router: Option<bool>, now: i64) {
+        state.streams_since = match (guarding, state.streams_since) {
+            (false, _) => None,
+            (true, Some(since)) => Some(since),
+            (true, None) => Some(now),
+        };
+        for (camera, port_up) in self.cameras.iter().zip(ports) {
+            let Some(link) = state.cameras.iter_mut().find(|link| link.name == camera.name) else { continue };
+            link.rtsp_up = Some(*port_up);
+            link.rtsp_down_since = if *port_up { None } else { link.rtsp_down_since.or(Some(now)) };
+            let ours = traffic.iter().filter(|traffic| camera.streams.contains(&traffic.stream));
+            let (video, audio) =
+                ours.fold((0, 0), |(video, audio), traffic| (video + traffic.video_packets, audio + traffic.audio_packets));
+            // A count that fell means go2rtc opened the stream again: any packet since is new. The first count
+            // after a start is only the baseline: it says nothing about when the packets came.
+            if link.video_packets.is_some_and(|before| before != video) && video > 0 {
+                link.last_video = Some(now);
+            }
+            if link.audio_packets.is_some_and(|before| before != audio) && audio > 0 {
+                link.last_audio = Some(now);
+            }
+            link.video_packets = Some(video);
+            link.audio_packets = Some(audio);
+        }
+        if let (Some(link), Some(up)) = (state.router.as_mut(), router) {
+            link.up = Some(up);
+            link.down_since = if up { None } else { link.down_since.or(Some(now)) };
+        }
+    }
+
+    /// Saves the outages that began and drops the ones that ended, so a restart neither repeats nor forgets them.
+    async fn keep(&self, before: &[Outage], after: &[Outage]) -> Result<(), AppError> {
+        if before == after {
+            return Ok(());
+        }
+        let mut tx = self.db.begin().await?;
+        for outage in before.iter().filter(|outage| !after.contains(outage)) {
+            service_state::delete(&mut tx, &format!("{OUTAGE_PREFIX}{}", outage.target.key())).await?;
+        }
+        for outage in after.iter().filter(|outage| !before.contains(outage)) {
+            service_state::upsert(&mut tx, &format!("{OUTAGE_PREFIX}{}", outage.target.key()), &outage.value()).await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    fn measure(&self, state: &LinkState, now: i64) {
+        let age = |at: Option<i64>| at.map(|at| (now - at) as f64 / 1000.0);
+        for camera in &state.cameras {
+            let labels = [("camera", camera.name.as_str())];
+            let lost = state.outages.iter().any(|outage| outage.target.camera() == Some(camera.name.as_str()));
+            self.metrics.set_gauge(
+                "sentinela_camera_up",
+                "1 while the camera's link holds, 0 once it is lost.",
+                &labels,
+                f64::from(u8::from(!lost)),
+            );
+            let port = camera.rtsp_up.map_or(f64::NAN, |up| f64::from(u8::from(up)));
+            self.metrics.set_gauge(
+                "sentinela_camera_rtsp_up",
+                "1 when the camera's RTSP port took a connection at the last check.",
+                &labels,
+                port,
+            );
+            for (name, help, at) in [
+                ("sentinela_camera_frame_age_seconds", "Seconds since a check saw a new video packet from the camera.", camera.last_video),
+                ("sentinela_camera_sound_age_seconds", "Seconds since a check saw a new audio packet from the camera.", camera.last_audio),
+            ] {
+                self.metrics.set_gauge(name, help, &labels, age(at).unwrap_or(f64::NAN));
+            }
+        }
+        if let Some(router) = &state.router {
+            let up = router.up.map_or(f64::NAN, |up| f64::from(u8::from(up)));
+            self.metrics.set_gauge("sentinela_router_up", "1 when the router answered a ping in the tunnel at the last check.", &[], up);
+        }
+        let home = state.outages.iter().any(|outage| outage.target == link::Target::Home);
+        self.metrics.set_gauge(
+            "sentinela_link_lost",
+            "1 while every camera and the router are lost: no link or no power at home.",
+            &[],
+            f64::from(u8::from(home)),
+        );
+    }
+
+    async fn announce(&self, notice: Notice, now: i64) {
+        if notice.lost {
+            tracing::warn!(severity = notice.severity.as_str(), "{}", notice.detail);
+        } else {
+            tracing::info!("{}", notice.detail);
+        }
+        let event = Event {
+            source: "link".into(),
+            camera: notice.target.camera().map(str::to_owned),
+            zone: None,
+            kind: if notice.lost { EventKind::Offline } else { EventKind::Online },
+            confidence: 1.0,
+            at: now,
+            severity: notice.severity,
+            detail: Some(notice.detail),
+        };
+        if self.bus.send(event).await.is_err() {
+            tracing::error!("The event bus is closed: a link event is lost");
+        }
+    }
+}

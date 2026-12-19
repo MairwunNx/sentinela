@@ -56,6 +56,18 @@ triggers = ["person", "contact"]
 [recording]
 buffer_minutes = 15  # 1–240: the main stream's ring buffer
 
+# The link home. While the home is guarded, Sentinela keeps each camera's streams open in go2rtc and checks every
+# check_seconds when each camera last sent a frame and a sound, whether its RTSP port answers, and whether the
+# router answers a ping in the tunnel. A camera silent for lost_seconds is an event of high severity, every camera
+# and the router at once is CRITICAL: no link or no power at home. Disarmed, go2rtc closes the streams.
+[link]
+go2rtc_url = "http://127.0.0.1:1984"  # go2rtc's API: in the stack's network namespace, so localhost
+check_seconds = 10                    # 2–300
+lost_seconds = 30                     # 10–3600, at least two checks
+router = "10.77.0.2"                  # the router's tunnel address. Its firewall must let the ping in. Empty: cameras only
+# heartbeat_url: HEARTBEAT_URL, such as a healthchecks.io check that warns you when the calls stop
+heartbeat_seconds = 60                # 10–3600
+
 # The cameras' local account (Tapo: “Camera Account” in the app), used by every camera that names none of its own.
 [camera_account]
 user = "${CAMERA_USER:-}"  # CAMERA_USER sets it without this line too

@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
-use crate::features::{advance_mode, check_config, deliver_notification, handle_event, show_config_schema, snapshot_database};
+use crate::features::{
+    advance_mode, check_config, check_link, deliver_notification, handle_event, send_heartbeat, show_config_schema, snapshot_database,
+};
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
 
@@ -102,6 +104,11 @@ async fn run(config: Config) -> ExitCode {
         let inbox = container.inbox_sender.clone();
         tracing::info!("Telegram listens for commands");
         tasks.push(tokio::spawn(async move { telegram.listen(inbox).await }));
+    }
+    let (link, every) = container.check_link.clone();
+    tasks.push(tokio::spawn(check_link::run(link, every, stopped.clone())));
+    if let Some((heartbeat, every)) = container.send_heartbeat.clone() {
+        tasks.push(tokio::spawn(send_heartbeat::run(heartbeat, every, stopped.clone())));
     }
     if let Some(snapshot) = &container.snapshot_database {
         tasks.push(tokio::spawn(snapshot_database::run(snapshot.clone(), stopped.clone())));

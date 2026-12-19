@@ -7,6 +7,7 @@ pub mod camera;
 pub mod delivery;
 pub mod event;
 pub mod incident;
+pub mod link;
 pub mod segment;
 pub mod service_state;
 pub mod session;
