@@ -67,9 +67,10 @@ router = "10.77.0.2"                  # the router's tunnel address. Its firewal
 # heartbeat_url: HEARTBEAT_URL, such as a healthchecks.io check that warns you when the calls stop
 heartbeat_seconds = 60                # 10–3600
 
-# go2rtc, the cameras' only client: Sentinela opens the streams through its API while the home is guarded.
+# go2rtc, the cameras' only client: Sentinela opens the streams through its API while the home is guarded, and
+# takes live video and snapshots from it for the web app.
 [go2rtc]
-url = "http://wg:1984"  # empty: no stream is pulled, and only the cameras' ports are checked
+url = "http://wg:1984"  # empty: no stream is pulled, no live video or snapshots, and only the cameras' ports are checked
 
 # The cameras' local account (Tapo: “Camera Account” in the app), used by every camera that names none of its own.
 [camera_account]
@@ -134,10 +135,6 @@ public_url = "https://sec.example.com"  # the address people open, without a pat
 session_days = 30                       # 1–365
 init_data_max_age_seconds = 3600        # 60–86400: how old the Mini App's launch data may be
 # client_ip_header = "CF-Connecting-IP" # the visitor's address behind a proxy nobody can get around
-
-# go2rtc's API, for live video and snapshots. Empty: neither.
-[go2rtc]
-url = "http://wg:1984"
 
 # Profiles: tables laid over the file. SENTINELA_PROFILE picks one, extends stacks one on another.
 # Tables merge key by key, lists replace.
