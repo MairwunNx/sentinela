@@ -1,8 +1,9 @@
 ---
+updated_date: '2026-12-19T23:24:39Z'
 id: decision-20
 title: Одна схема SQL для SQLite, PostgreSQL и MySQL через sqlx Any
 date: '2026-12-19T23:14:57Z'
-status: proposed
+status: accepted
 ---
 ## Context
 

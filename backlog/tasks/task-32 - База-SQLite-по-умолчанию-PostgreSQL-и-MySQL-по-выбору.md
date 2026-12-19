@@ -1,15 +1,15 @@
 ---
 id: TASK-32
 title: 'База: SQLite по умолчанию, PostgreSQL и MySQL по выбору'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T22:55:57Z'
-updated_date: '2026-12-19T23:17:20Z'
+updated_date: '2026-12-19T23:24:54Z'
 field_updated_at:
-  status: '2026-12-19T23:00:30.902Z'
+  status: '2026-12-19T23:24:54.427Z'
   assignee: '2026-12-19T23:00:30.902Z'
-  content: '2026-12-19T23:17:20.436Z'
+  content: '2026-12-19T23:24:54.427Z'
 labels:
   - core
 milestone: m-0
@@ -85,6 +85,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T23:14:45Z'
     checked: {ac: [1, 3, 4, 5, 6, 7]}
+  - at: '2026-12-19T23:24:54Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -98,7 +102,7 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 `database.url` в конфиге: по умолчанию `sqlite://<data_dir>/sentinela.db`, также `postgres://…` и `mysql://…`; пароль базы — секрет из окружения, не из файла
-- [ ] #2 Одна схема и одни миграции для всех баз, только вперёд и совместимы с прошлой версией; CI прогоняет их на SQLite, PostgreSQL и MySQL
+- [x] #2 Одна схема и одни миграции для всех баз, только вперёд и совместимы с прошлой версией; CI прогоняет их на SQLite, PostgreSQL и MySQL
 - [x] #3 Ядро работает одинаково на каждой базе: режим, журнал, события, переживание перезапуска в ARMED проверены на всех трёх
 - [x] #4 Файл SQLite лежит в `data_dir` на томе: пример compose монтирует его, вики предупреждает, что SQLite нельзя класть на сетевую ФС или в S3
 - [x] #5 Снимок SQLite раз в N часов (настраивается) уходит в бакет из `[storage]`, восстановление из снимка описано в вики и проверено
@@ -133,12 +137,14 @@ workflow_history:
 deploy/compose.yaml: сервис sentinela (build: .., том sentinela-data:/data, configs sentinela.toml, 127.0.0.1:8080, 9464 не публикуется); compose up, arm, down без -v, up → ARMED, applied=0, файлы базы на томе. deploy/sentinela.toml добавлен в .gitignore.
 CI: задача database с service containers postgres:19.0-trixie и mysql:9.7.4 гоняет scripts/db-smoke.sh на трёх базах; синтаксис проверен (YAML, команды psql/mysql с MYSQL_PWD/PGPASSWORD прогнаны в контейнерах), но сам прогон в GitHub Actions будет только после push — критерий #2 ждёт его.
 FAA: snapshot_database — фича (action + job), порт бакета shared/infra/bucket.rs, Db::snapshot_sqlite в shared/infra/db.rs, percent_encode переехал из entities/camera в shared/lib/url.rs (теперь его использует и db). faa-review по диффу: импорты только вниз, действия без SQL, DAL — CRUD своей таблицы, замечаний нет (PREFIX сделан приватным).
+
+2026-12-20: CI 50552793218 зелёный, задача database прошла на SQLite, PostgreSQL и MySQL. decision-20 принято владельцем.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-База выбирается URL: SQLite по умолчанию (sqlite://<data_dir>/sentinela.db, WAL, одно соединение), PostgreSQL или MySQL с паролем из DATABASE_PASSWORD. sqlx 0.9.1 (any) вместо rusqlite, одна схема и одни миграции (правила диалекта — decision-20, proposed). SQLite раз в snapshot_hours уходит в бакет [storage] под snapshots/ (object_store 0.14.3), хранится snapshot_keep. Пример compose монтирует том /data, вики: Database (том, не сетевая ФС и не S3, снимки, восстановление) и Configuration. Проверено: scripts/db-smoke.sh зелёный на SQLite, PostgreSQL 19.0 и MySQL 9.7.4 локально в Docker; снимки и восстановление — с RustFS 1.1.0 и шагами вики через compose. Память: Linux VmRSS 6,2 → 9,4 МБ, бинарник 4,2 → 10,8 МБ. Открыт #2: задача CI database добавлена, но её первого прогона в GitHub Actions ещё нет — проверить после push.
+Ядро работает на SQLite (по умолчанию), PostgreSQL или MySQL через sqlx 0.9.1, базу выбирает database.url, пароль — DATABASE_PASSWORD. Одна схема и миграции только вперёд, общие правила SQL — decision-20. Файл SQLite в data_dir на томе (пример compose), снимки SQLite уходят в бакет [storage] через object_store и восстанавливаются по вики. Проверено scripts/db-smoke.sh локально на трёх базах и в CI (задача database). Память в контейнере 9,4 МБ.
 <!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
@@ -149,4 +155,8 @@ FAA: snapshot_database — фича (action + job), порт бакета shared
 Asked 2026-12-19T23:15:01Z by @claude
 
 > decision-20 (proposed): одна схема SQL для трёх баз через sqlx any — правила диалекта, «?» в запросах, проверка новых таблиц на трёх базах. Принять? а) принять (рекомендую: иначе следующий запрос легко сломает PostgreSQL или MySQL); б) оставить SQLite единственной базой и убрать PostgreSQL/MySQL.
+
+Answered 2026-12-19T23:24:39Z by @claude
+
+> а) Владелец 2026-12-20: принять decision-20.
 <!-- SECTION:QUESTIONS:END -->
