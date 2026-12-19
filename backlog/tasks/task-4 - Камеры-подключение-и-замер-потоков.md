@@ -23,7 +23,7 @@ modified_files:
   - CLAUDE.local.md
 priority: high
 type: task
-ordinal: 4000
+ordinal: 1100
 workflow_history:
   - at: '2026-12-19T19:44:41Z'
     status: To Do

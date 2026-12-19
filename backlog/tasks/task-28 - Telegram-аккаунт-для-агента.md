@@ -26,7 +26,7 @@ modified_files:
   - CHANGELOG.md
 priority: high
 type: chore
-ordinal: 9600
+ordinal: 1300
 workflow_history:
   - at: '2026-12-19T19:54:05Z'
     status: To Do

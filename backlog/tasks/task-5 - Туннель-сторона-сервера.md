@@ -38,7 +38,7 @@ modified_files:
   - <infra>/secrets.toml
 priority: high
 type: task
-ordinal: 5000
+ordinal: 1200
 workflow_history:
   - at: '2026-12-19T19:44:41Z'
     status: To Do

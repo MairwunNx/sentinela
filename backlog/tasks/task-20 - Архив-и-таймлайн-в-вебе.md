@@ -20,7 +20,7 @@ decisions:
   - decision-11
 priority: medium
 type: feature
-ordinal: 20000
+ordinal: 8200
 workflow_history:
   - at: '2026-12-19T19:44:42Z'
     status: To Do

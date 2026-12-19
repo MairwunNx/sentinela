@@ -18,7 +18,7 @@ decisions:
   - decision-11
 priority: high
 type: feature
-ordinal: 15000
+ordinal: 3200
 workflow_history:
   - at: '2026-12-19T19:44:42Z'
     status: To Do

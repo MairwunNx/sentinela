@@ -24,7 +24,7 @@ decisions:
   - decision-15
 priority: medium
 type: chore
-ordinal: 22000
+ordinal: 8400
 workflow_history:
   - at: '2026-12-19T19:44:42Z'
     status: To Do
