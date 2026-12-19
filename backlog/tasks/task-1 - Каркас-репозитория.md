@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:10:07Z'
+updated_date: '2026-12-19T20:13:48Z'
 field_updated_at:
-  content: '2026-12-19T20:04:48.841Z'
   status: '2026-12-19T20:10:07.964Z'
   assignee: '2026-12-19T20:10:07.964Z'
+  content: '2026-12-19T20:13:48.452Z'
 labels:
   - repo
 milestone: m-0
@@ -26,6 +26,44 @@ decisions:
   - decision-2
   - decision-14
   - decision-16
+modified_files:
+  - .gitignore
+  - .gitattributes
+  - .editorconfig
+  - CHANGELOG.md
+  - README.md
+  - .vscode/settings.json
+  - sentinela.code-workspace
+  - LICENSE
+  - rust-toolchain.toml
+  - rustfmt.toml
+  - .claude/settings.json
+  - web/package.json
+  - web/bun.lock
+  - web/index.html
+  - web/svelte.config.js
+  - web/vite.config.ts
+  - web/tsconfig.json
+  - web/src/main.ts
+  - web/src/App.svelte
+  - Cargo.toml
+  - Cargo.lock
+  - src/main.rs
+  - src/app/mod.rs
+  - src/app/container.rs
+  - src/app/routes.rs
+  - src/features/mod.rs
+  - src/features/health/mod.rs
+  - src/features/health/action.rs
+  - src/features/health/api.rs
+  - src/entities/mod.rs
+  - src/shared/mod.rs
+  - src/shared/api/mod.rs
+  - src/shared/api/web.rs
+  - src/shared/infra/mod.rs
+  - src/shared/infra/config.rs
+  - src/shared/infra/log.rs
+  - src/shared/lib/mod.rs
 priority: high
 type: chore
 ordinal: 1000
@@ -61,3 +99,25 @@ workflow_history:
 - [ ] #12 `CLAUDE.local.md` хранит то, что не должно попасть в публичный репозиторий: город, даты поездки, адреса домашней сети, мой Telegram ID
 - [ ] #13 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Файлы git и редактора по образцу https://github.com/MairwunNx/coinbeat: .gitignore (с CLAUDE.local.md), .gitattributes, .editorconfig, .vscode/settings.json, sentinela.code-workspace
+2. CHANGELOG.md с разделом 0.1.0 и заготовка README.md — первым коммитом, чтобы им пользовались параллельные задачи
+3. FAA по SETUP.md: плагин faa с --scope project в .claude/settings.json, навык faa загружен до кода
+4. LICENSE (MIT), rust-toolchain.toml 1.100.1, Cargo.toml (edition 2024, release-профиль), rustfmt.toml
+5. Каркас по examples/rust-axum: src/app (container.rs, routes.rs), src/features/health, src/entities, src/shared/{infra,lib}; веб из web/ вшит через rust-embed
+6. web/: Svelte 5 + Vite + TypeScript на Bun, bun run build и bun run check
+7. Dockerfile: web на Bun, затем Rust, итог — debian-slim с ffmpeg, непривилегированный пользователь, HEALTHCHECK
+8. CLAUDE.md с блоком Backlog.md, AGENTS.md — симлинк; CLAUDE.local.md (в .gitignore) со ссылками на инфраструктуру и личными данными
+9. Проверка вживую: cargo fmt/clippy, cargo run + curl /health и /, bun run check, docker build (если есть Docker), faa-review
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Каркас собран. Проверено вживую: `cargo build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` — чисто. `SENTINELA_PORT=18080 cargo run`: `curl /health` → 200 `{"status":"ok","version":"0.1.0"}`; `/` и `/incidents/42` → 200 text/html (index.html); `/assets/index-*.js` → 200 text/javascript, `cache-control: public, max-age=31536000, immutable`; SIGTERM → «Sentinela stops», выход 0. `bun run build` и `bun run check` в web/ проходят, check ловит ошибку типов в .svelte (проверено намеренной ошибкой).
+Плагин faa поставлен: `claude plugin install faa --marketplace MairwunNx/Feature-Action-Architecture --scope project`, в .claude/settings.json — enabledPlugins и extraKnownMarketplaces. В этой сессии навыки не подгрузились (нужен перезапуск Claude Code), поэтому навыки faa и faa-review прочитаны из https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/plugins/faa/skills/ напрямую. Ревью faa-review: нарушений нет; единственное расхождение с FAA — нет unit-тестов, так велит правило проекта.
+TypeScript 7.1.2: svelte-check 4.8.1 поддерживает его экспериментально, нужен `@sveltejs/ts-content-mapper` и `contentMappers` в tsconfig.json. Локально Bun 1.4.5, в Dockerfile — 1.5.0.
+<!-- SECTION:NOTES:END -->
