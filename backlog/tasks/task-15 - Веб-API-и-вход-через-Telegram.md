@@ -4,14 +4,15 @@ title: 'Веб: API и вход через Telegram'
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T22:34:13Z'
+updated_date: '2026-12-19T22:56:22Z'
 field_updated_at:
-  content: '2026-12-19T22:34:13.729Z'
+  content: '2026-12-19T22:56:22.953Z'
 labels:
   - web
 milestone: m-0
 dependencies:
   - TASK-7
+  - TASK-32
 documentation:
   - doc-2
 decisions:

@@ -4,9 +4,9 @@ title: Связь с камерами и dead man's switch
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:08Z'
+updated_date: '2026-12-19T22:56:22Z'
 field_updated_at:
-  content: '2026-12-19T19:54:08.171Z'
+  content: '2026-12-19T22:56:22.831Z'
 labels:
   - core
   - network
@@ -14,6 +14,7 @@ milestone: m-0
 dependencies:
   - TASK-6
   - TASK-7
+  - TASK-32
 documentation:
   - doc-2
 decisions:
