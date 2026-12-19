@@ -1,0 +1,66 @@
+# Sentinela's tunnel end on a server: WireGuard and go2rtc in one network namespace. Your router dials in as a
+# WireGuard client, so you open no port at home. Only these two services see your home network, and only the
+# WireGuard port is published. go2rtc is the cameras' only client: cheap cameras hold just a few sessions.
+#
+# Put the values in a .env file beside this one, copy go2rtc.example.yaml to go2rtc.yaml, then: docker compose up -d
+#   WG_PRIVATE_KEY        the server's key: wg genkey
+#   WG_PEER_PUBLIC_KEY    the router's public key, empty until you have it
+#   WG_PEER_ALLOWED_IPS   the router's tunnel address and each camera's address, e.g. 10.77.0.2/32,192.168.1.20/32
+#   CAMERA_USER, CAMERA_PASSWORD, CAMERA_1_HOST, CAMERA_2_HOST   the cameras' local RTSP account and addresses
+# Pick a tunnel subnet (WG_ADDRESS) that neither your home network nor any Docker network on the server uses.
+services:
+  wg:
+    image: linuxserver/wireguard:1.0.20260223-r0-ls134
+    restart: unless-stopped
+    mem_limit: 32m
+    cap_add: [NET_ADMIN]
+    ports:
+      - "51820:51820/udp"
+    environment:
+      WG_PRIVATE_KEY: ${WG_PRIVATE_KEY:?the server's WireGuard key}
+      WG_ADDRESS: ${WG_ADDRESS:-10.77.0.1/24}
+      # Empty until the router has its key: the interface comes up without a peer.
+      WG_PEER_PUBLIC_KEY: ${WG_PEER_PUBLIC_KEY:-}
+      # The router's tunnel address and the cameras, nothing else.
+      WG_PEER_ALLOWED_IPS: ${WG_PEER_ALLOWED_IPS:-10.77.0.2/32}
+    # wg-quick alone, without the image's s6 and its generated peers. Nothing comes in through the tunnel
+    # unless this side asked for it, and the key never reaches the log.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        {
+          printf '[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = 51820\n' "$$WG_PRIVATE_KEY" "$$WG_ADDRESS"
+          printf 'PostUp = iptables -A INPUT -i %%i -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT; iptables -A INPUT -i %%i -j DROP\n'
+          if [ -n "$$WG_PEER_PUBLIC_KEY" ]; then
+            printf '\n[Peer]\nPublicKey = %s\nAllowedIPs = %s\n' "$$WG_PEER_PUBLIC_KEY" "$$WG_PEER_ALLOWED_IPS"
+          else
+            echo "No router key yet: wg0 has no peer"
+          fi
+        } > /run/wg0.conf
+        wg-quick up /run/wg0.conf
+        trap 'wg-quick down /run/wg0.conf; exit 0' TERM INT
+        while :; do sleep 3600 & wait $$!; done
+    healthcheck:
+      test: ["CMD", "wg", "show", "wg0", "listen-port"]
+      interval: 30s
+      timeout: 5s
+
+  go2rtc:
+    image: alexxit/go2rtc:1.11.0
+    restart: unless-stopped
+    mem_limit: 256m
+    # In wg's namespace: the cameras' addresses route through the tunnel. The API (1984) and RTSP (8554)
+    # are reachable only from this stack's own network, and nothing publishes them.
+    network_mode: service:wg
+    depends_on:
+      wg:
+        condition: service_healthy
+    environment:
+      CAMERA_USER: ${CAMERA_USER:?}
+      CAMERA_PASSWORD: ${CAMERA_PASSWORD:?}
+      CAMERA_1_HOST: ${CAMERA_1_HOST:-}
+      CAMERA_2_HOST: ${CAMERA_2_HOST:-}
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro

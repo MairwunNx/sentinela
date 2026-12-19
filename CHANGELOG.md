@@ -6,3 +6,4 @@ Each release takes its notes from its section here.
 
 - 🩺 **`GET /health`** answers with the status and the version, and every other path serves the web app built into the binary.
 - 🐳 **One image.** The `Dockerfile` builds the web app and the server in stages, runs as an unprivileged user with FFmpeg on board, and checks `/health` by itself.
+- 🔐 **A tunnel home without open ports.** `deploy/compose.yaml` runs WireGuard and go2rtc in one network namespace on your server: your router dials in, and only these two see your home network. `deploy/go2rtc.example.yaml` names the camera streams.

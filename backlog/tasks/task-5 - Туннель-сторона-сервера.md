@@ -1,12 +1,15 @@
 ---
 id: TASK-5
 title: 'Туннель: сторона сервера'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:07Z'
+updated_date: '2026-12-19T20:27:20Z'
 field_updated_at:
-  content: '2026-12-19T19:54:07.852Z'
+  status: '2026-12-19T20:09:55.684Z'
+  assignee: '2026-12-19T20:09:55.684Z'
+  content: '2026-12-19T20:27:20.192Z'
 labels:
   - network
   - infra
@@ -20,12 +23,29 @@ documentation:
 decisions:
   - decision-5
   - decision-4
+modified_files:
+  - deploy/compose.yaml
+  - deploy/go2rtc.example.yaml
+  - CHANGELOG.md
+  - <infra>/hosts/<server>/host.toml
+  - <infra>/scripts/provision.py
+  - <infra>/scripts/platform.py
+  - <infra>/stacks/sentinela/compose.yaml
+  - <infra>/stacks/sentinela/go2rtc.yaml
+  - <infra>/komodo/stacks.toml
+  - <infra>/README.md
+  - <infra>/secrets.toml
 priority: high
 type: task
 ordinal: 5000
 workflow_history:
   - at: '2026-12-19T19:44:41Z'
     status: To Do
+  - at: '2026-12-19T20:09:55Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-19T20:27:10Z'
+    checked: {ac: [6]}
 ---
 
 ## Description
@@ -43,5 +63,57 @@ workflow_history:
 - [ ] #3 `go2rtc` 1.11.0 (тег проверен `docker manifest inspect`) работает в сетевом пространстве `wg`, его API и RTSP не опубликованы и не на `edge`
 - [ ] #4 Пароль Camera Account лежит в `secrets.toml` и доходит до go2rtc через Komodo, а не через git
 - [ ] #5 У каждого сервиса `mem_limit`, после деплоя проверены `free -m` и страница ops
-- [ ] #6 Пример `deploy/compose.yaml` и `deploy/go2rtc.example.yaml` в репозитории sentinela
+- [x] #6 Пример `deploy/compose.yaml` и `deploy/go2rtc.example.yaml` в репозитории sentinela
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Проверить вживую: сети Docker на <server>, домашнюю подсеть (<router-notes>), модуль WireGuard, теги образов через `docker manifest inspect`.
+2. Подсеть туннеля 10.77.0.0/24: сервер 10.77.0.1, роутер 10.77.0.2.
+3. Ключ сервера и Camera Account сгенерировать сразу в secrets.toml, не печатая, затем `scripts/secrets.py local`.
+4. UDP 51820 в host.toml, поддержка udp в `scripts/provision.py`, применить и проверить SSH вторым соединением.
+5. stacks/sentinela/compose.yaml и go2rtc.yaml, стек в komodo/stacks.toml, строка в README инфраструктуры. Пробный запуск на сервере отдельным проектом без порта.
+6. `platform.py --plan`: если пуш перезапустит существующий сервис, не пушить, а сообщить.
+7. deploy/compose.yaml и deploy/go2rtc.example.yaml в sentinela со строкой в CHANGELOG.md.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Проверено вживую 2026-12-19:
+- Подсеть туннеля 10.77.0.0/24 не пересекается ни с домашней сетью, ни с сетями Docker на сервере (проверено `docker network inspect`, подробности — в CLAUDE.local.md).
+- `docker manifest inspect` на сервере: alexxit/go2rtc:1.11.0 и linuxserver/wireguard:1.0.20260223-r0-ls134 существуют.
+- Модуль wireguard на хосте не загружен заранее, но контейнер с NET_ADMIN создаёт wg0 сам.
+- Пробный запуск `sentinela-smoke` на сервере (без опубликованного порта, с одноразовым ключом, затем удалён): wg0 поднимается с 10.77.0.1/24 и без пира, если ключа роутера нет. С пиром `allowed-ips` = 10.77.0.2/32 и адреса камер, маршруты к камерам идут через wg0. Входящие с wg0 — только ESTABLISHED,RELATED. go2rtc 1.11.0 в пространстве wg слушает :1984 и :8554, API отвечает со своей сети стека. Память: wg 1,2 МиБ из 32, go2rtc 3,2 МиБ из 256.
+- Секреты в secrets.toml (не печатались): SENTINELA_WG_PRIVATE_KEY, SENTINELA_CAMERA_USER, SENTINELA_CAMERA_PASSWORD. `scripts/secrets.py local` выполнен. Публичный ключ сервера — в комментарии стека в komodo/stacks.toml.
+
+Не сделано:
+- Применение фаервола (`scripts/provision.py <server>`) заблокировал автоматический режим проверки: нужно согласие владельца. План: «open прежние порты, 51820/udp, icmp», DNS без изменений.
+- Пуш инфраструктуры не сделан: `platform.py --plan` показывает «Would restart: komodo-core» (новые секреты меняют core.config.toml). Пять коммитов лежат локально.
+- Ключ роутера (TASK-6) и адреса камер (камеры ещё не в Wi-Fi, TASK-4) не известны: WG_PEER_PUBLIC_KEY и CAMERA_*_HOST в stacks.toml пустые.
+- Попутно исправлено: `scripts/platform.py` копировал локальный __pycache__ и из-за него перезапустил бы alerts.
+
+Текст для вики (страница «Tunnel»), когда появится <wiki>:
+Sentinela reaches your cameras through a WireGuard tunnel that your router opens to the server, so you open no port at home. `deploy/compose.yaml` runs WireGuard (`wg`) and go2rtc in one network namespace: only they see your home network. The server publishes one port, UDP 51820.
+1. Generate the server's key with `wg genkey` and put it in `.env` as `WG_PRIVATE_KEY`. Give the server the tunnel address `WG_ADDRESS` (10.77.0.1/24 by default) from a subnet that neither your home network nor Docker uses.
+2. Copy `deploy/go2rtc.example.yaml` to `go2rtc.yaml`. Set `CAMERA_USER`, `CAMERA_PASSWORD`, `CAMERA_1_HOST` and `CAMERA_2_HOST` in `.env`: the cameras' local RTSP account and addresses.
+3. Configure your router as a WireGuard client of the server, then set `WG_PEER_PUBLIC_KEY` to its public key and `WG_PEER_ALLOWED_IPS` to its tunnel address and the cameras' addresses, nothing more.
+4. Run `docker compose up -d`. Until the router's key is set, wg0 comes up without a peer.
+<!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-19T20:27:10Z by @claude
+
+> Применить фаервол <server> (UDP 51820) командой `python3 -I scripts/provision.py <server>`? Автоматический режим заблокировал её. План: «open прежние порты, 51820/udp, icmp», DNS без изменений. Варианты: а) разрешить мне запустить — рекомендую; б) запустить самим.
+
+### Q2
+
+Asked 2026-12-19T20:27:10Z by @claude
+
+> Пушить пять коммитов инфраструктуры (de428b9…025af24)? `platform.py --plan`: «Would restart: komodo-core» — новые секреты попадают в core.config.toml, соседние сервисы и стеки не затронуты. Варианты: а) пушить сейчас, Komodo Core перезапустится на несколько секунд — рекомендую; б) отложить до TASK-6, когда будет ключ роутера и адреса камер.
+<!-- SECTION:QUESTIONS:END -->
