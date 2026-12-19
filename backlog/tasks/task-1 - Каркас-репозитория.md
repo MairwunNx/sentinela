@@ -4,9 +4,9 @@ title: Каркас репозитория
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T19:54:07Z'
+updated_date: '2026-12-19T20:04:48Z'
 field_updated_at:
-  content: '2026-12-19T19:54:07.433Z'
+  content: '2026-12-19T20:04:48.841Z'
 labels:
   - repo
 milestone: m-0
@@ -22,6 +22,7 @@ decisions:
   - decision-1
   - decision-2
   - decision-14
+  - decision-16
 priority: high
 type: chore
 ordinal: 1000
@@ -52,4 +53,5 @@ workflow_history:
 - [ ] #10 Слои по `examples/rust-axum` из FAA: `src/app` (`container.rs`, `routes.rs`), `src/features`, `src/entities`, `src/shared/{infra,lib}`, `/health` — первая фича
 - [ ] #11 CLAUDE.md: решения — в `backlog/decisions`, коммиты маленькие однострочные по-английски, секреты только в secrets.toml инфраструктуры (путь — в `CLAUDE.local.md`), unit-тестов нет
 - [ ] #12 `CLAUDE.local.md` хранит то, что не должно попасть в публичный репозиторий: город, даты поездки, адреса домашней сети, мой Telegram ID
+- [ ] #13 CLAUDE.md: README только продаёт продукт, документация — в GitHub-вики (<wiki>), задача обновляет вики в том же пуше, что и код
 <!-- AC:END -->

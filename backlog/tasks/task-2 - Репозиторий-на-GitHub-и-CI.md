@@ -4,9 +4,9 @@ title: Репозиторий на GitHub и CI
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:02:42Z'
+updated_date: '2026-12-19T20:04:48Z'
 field_updated_at:
-  content: '2026-12-19T20:02:42.579Z'
+  content: '2026-12-19T20:04:48.945Z'
 labels:
   - repo
   - ci
@@ -21,6 +21,7 @@ decisions:
   - decision-1
   - decision-14
   - decision-15
+  - decision-16
 priority: high
 type: chore
 ordinal: 2000
@@ -44,4 +45,5 @@ workflow_history:
 - [ ] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
 - [ ] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
 - [ ] #5 Лёгкий smoke в CI, не дольше 3 минут: образ стартует с go2rtc и тестовой камерой (ffmpeg testsrc со звуком), `/health` отвечает, после постановки на охрану появляется первый сегмент, база прошлого релиза открывается новой версией
+- [ ] #6 Вики репозитория включена
 <!-- AC:END -->
