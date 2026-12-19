@@ -11,6 +11,7 @@ use crate::shared::lib::secret::Secret;
 #[schemars(title = "sentinela.toml")]
 pub struct Config {
     pub server: Server,
+    pub metrics: Metrics,
     pub log: Log,
     pub storage: Storage,
     pub arming: Arming,
@@ -33,6 +34,20 @@ pub struct Server {
 impl Default for Server {
     fn default() -> Self {
         Self { port: 8080 }
+    }
+}
+
+/// Metrics for Prometheus, on a port of their own that no proxy publishes: they show the guard's mode.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Metrics {
+    /// The port of `GET /metrics`. 0 turns the metrics off.
+    pub port: u16,
+}
+
+impl Default for Metrics {
+    fn default() -> Self {
+        Self { port: 9464 }
     }
 }
 

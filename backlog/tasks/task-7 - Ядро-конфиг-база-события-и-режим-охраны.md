@@ -1,12 +1,15 @@
 ---
 id: TASK-7
 title: 'Ядро: конфиг, база, события и режим охраны'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T22:24:52Z'
+updated_date: '2026-12-19T22:49:56Z'
 field_updated_at:
-  content: '2026-12-19T22:24:52.362Z'
+  status: '2026-12-19T22:42:18.095Z'
+  assignee: '2026-12-19T22:42:18.095Z'
+  content: '2026-12-19T22:49:56.564Z'
 labels:
   - core
 milestone: m-0
@@ -23,12 +26,88 @@ decisions:
   - decision-6
   - decision-12
   - decision-15
+  - decision-18
+modified_files:
+  - Cargo.toml
+  - Cargo.lock
+  - Dockerfile
+  - CHANGELOG.md
+  - CLAUDE.md
+  - sentinela.example.toml
+  - sentinela.schema.json
+  - src/app/mod.rs
+  - src/app/container.rs
+  - src/app/routes.rs
+  - src/entities/mod.rs
+  - src/entities/arming/mod.rs
+  - src/entities/arming/model.rs
+  - src/entities/arming/dal.rs
+  - src/entities/arming/lib/mod.rs
+  - src/entities/arming/lib/machine.rs
+  - src/entities/audit/mod.rs
+  - src/entities/audit/model.rs
+  - src/entities/audit/dal.rs
+  - src/entities/event/mod.rs
+  - src/entities/event/model.rs
+  - src/entities/event/dal.rs
+  - src/entities/incident/mod.rs
+  - src/entities/segment/mod.rs
+  - src/entities/session/mod.rs
+  - src/entities/service_state/mod.rs
+  - src/features/mod.rs
+  - src/features/advance_mode/action.rs
+  - src/features/advance_mode/job.rs
+  - src/features/advance_mode/mod.rs
+  - src/features/arm/action.rs
+  - src/features/arm/api.rs
+  - src/features/arm/mod.rs
+  - src/features/disarm/action.rs
+  - src/features/disarm/api.rs
+  - src/features/disarm/mod.rs
+  - src/features/handle_event/action.rs
+  - src/features/handle_event/consumer.rs
+  - src/features/handle_event/mod.rs
+  - src/features/pause_alerts/action.rs
+  - src/features/pause_alerts/api.rs
+  - src/features/pause_alerts/mod.rs
+  - src/features/report_event/action.rs
+  - src/features/report_event/api.rs
+  - src/features/report_event/mod.rs
+  - src/features/resume_guard/action.rs
+  - src/features/resume_guard/mod.rs
+  - src/features/serve_metrics/action.rs
+  - src/features/serve_metrics/api.rs
+  - src/features/serve_metrics/mod.rs
+  - src/features/show_mode/action.rs
+  - src/features/show_mode/api.rs
+  - src/features/show_mode/mod.rs
+  - src/features/stop_service/action.rs
+  - src/features/stop_service/mod.rs
+  - src/shared/api/mod.rs
+  - src/shared/api/local_only.rs
+  - src/shared/infra/mod.rs
+  - src/shared/infra/config/model.rs
+  - src/shared/infra/db.rs
+  - src/shared/infra/events.rs
+  - src/shared/infra/metrics.rs
+  - src/shared/infra/notify.rs
+  - src/shared/infra/streams.rs
+  - src/shared/infra/sources/mod.rs
+  - src/shared/infra/sources/local.rs
+  - src/shared/lib/mod.rs
+  - src/shared/lib/errors.rs
+  - src/shared/lib/time.rs
 priority: high
 type: feature
 ordinal: 2300
 workflow_history:
   - at: '2026-12-19T19:44:41Z'
     status: To Do
+  - at: '2026-12-19T22:42:18Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-19T22:49:56Z'
+    checked: {ac: [1, 2, 4, 5, 6, 8, 10]}
 ---
 
 ## Description
@@ -43,20 +122,40 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 SQLite (rusqlite, WAL) с миграциями: режим, журнал действий, события, инциденты, сегменты, сессии
-- [ ] #2 Стейт-машина с задержками и паузой, переходы пишутся в журнал с источником (бот, веб, система)
+- [x] #1 SQLite (rusqlite, WAL) с миграциями: режим, журнал действий, события, инциденты, сегменты, сессии
+- [x] #2 Стейт-машина с задержками и паузой, переходы пишутся в журнал с источником (бот, веб, система)
 - [ ] #3 После перезапуска в `ARMED` сервис остаётся в `ARMED` и сразу поднимает потоки
-- [ ] #4 `GET /metrics` в формате Prometheus: режим, переходы, события по видам
-- [ ] #5 Новый источник событий добавляется реализацией `Source` без правок стейт-машины
-- [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [x] #4 `GET /metrics` в формате Prometheus: режим, переходы, события по видам
+- [x] #5 Новый источник событий добавляется реализацией `Source` без правок стейт-машины
+- [x] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
 - [ ] #7 По SIGTERM сервис дописывает текущие сегменты, сохраняет состояние и выходит за 10 с, собственный перезапуск не поднимает dead man's switch
-- [ ] #8 Миграции базы только вперёд и совместимы с прошлой версией (сначала расширить, потом сузить), чтобы откат на прошлый тег работал
+- [x] #8 Миграции базы только вперёд и совместимы с прошлой версией (сначала расширить, потом сузить), чтобы откат на прошлый тег работал
 - [ ] #9 После старта с новой версией бот пишет «версия X → Y, охрана сохранена» с текущим режимом
-- [ ] #10 Публичный `/health` не раскрывает режим охраны
+- [x] #10 Публичный `/health` не раскрывает режим охраны
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. shared/infra/db: SQLite (rusqlite, bundled) в storage.data_dir/sentinela.db, WAL, busy_timeout; миграции только вперёд: таблица migrations с id, каждая сущность отдаёт свои миграции, app применяет их по порядку; незнакомые id от новой версии не мешают (откат на прошлый тег).
+2. Сущности: arming (режим, срок задержки, пауза — одна строка; lib/machine — переходы как чистая функция), audit (журнал действий с источником), event, service_state (версия, отметка чистой остановки), incident, segment, session — пока схема.
+3. Порты в shared/infra: events (Event, EventKind, трейт Source, шина mpsc), metrics (счётчики и текст Prometheus), streams (StreamControl — заглушка до TASK-8), notify (Notifier — журнал до TASK-10/27).
+4. Фичи: arm, disarm, pause_alerts, show_mode (входы — локальные маршруты /local/*, только с loopback, до бота и веба), advance_mode (тикер раз в секунду: ARMING → ARMED, ENTRY_DELAY → ALARM), handle_event (потребитель шины: запись события, метрики, переход), resume_guard (старт: режим из базы, потоки при охране, сообщение о смене версии), serve_metrics (/metrics на отдельном порту metrics.port, его не публикует прокси).
+5. Источник для проверки: local — события через POST /local/events, реализация Source без правок машины.
+6. app: порядок запуска и SIGTERM: приём запросов прекращается, шина и тикер останавливаются, отметка чистой остановки, выход за 10 с.
+7. Проверка: fmt, clippy, cargo run, curl всех маршрутов, переходы с задержками, пауза, перезапуск в ARMED, kill -TERM с замером времени, база с миграцией «из будущего», /health без режима; faa-review.
+8. Вики (Configuration — новые ключи, страница про режимы), CHANGELOG, решение о /metrics и /local.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: разбор sentinela.toml (строгая проверка, пример) переехал в TASK-29 вместе с подстановками и переопределением из окружения; ядро берёт конфиг оттуда.
+
+Сделано: SQLite (rusqlite 0.44.0, bundled) в storage.data_dir/sentinela.db, WAL, synchronous=NORMAL, busy_timeout 5 с. Миграции: таблица migrations, у каждой сущности свои MIGRATIONS с id по дате, app применяет их по порядку; id, которых сборка не знает, — предупреждение «A newer version ran on this database», старт продолжается. Таблицы: arming (одна строка режима), audit, events, incidents, segments, sessions, service_state.
+Машина состояний — чистая функция entities/arming/lib/machine.rs. Вторжение — person или contact; motion и sound только сохраняются в охране (их связывает TASK-13). В DISARMED события только в журнал процесса. Тикер раз в 250 мс завершает задержки и паузу; при старте задержки, истёкшие за время простоя, завершаются сразу.
+Входы до бота и веба — /local/mode|arm|disarm|pause|events только с loopback (decision-18), /metrics — отдельный порт metrics.port 9464. Порты: StreamControl (NoStreams до TASK-8), Notifier (LogNotifier до TASK-10/27), Source + шина mpsc, источник local.
+Проверено cargo run (exit 3 с, entry 4 с): DISARMED → arm → ARMING (409 на повтор) → ARMED через 3 с; person в entry → ENTRY_DELAY → ALARM через 4 с, уведомления в журнал; disarm из ALARM; person в terrace → ALARM сразу; entry, затем contact в terrace → ALARM до конца задержки; пауза 1 мин — уведомление «Notifications are paused», пауза 0 — resume; 5000 минут и неверный JSON — 400. Журнал audit содержит каждый переход с источником local или system. /metrics: sentinela_mode, sentinela_mode_transitions_total{from,to}, sentinela_events_total{kind}. Перезапуск в ARMED → ARMED и «Streams start». kill -9 → следующий старт: «The last run didn't stop cleanly». SIGTERM: выход за 73–417 мс. База с чужой миграцией 2099-01-01-future, лишней колонкой и таблицей открылась. version 0.0.9 → «Sentinela 0.0.9 → 0.1.0: the guard held, mode ARMED». /local с адреса сети Мака — 404, /health — 200 без режима.
+Docker (sentinela:t7): /health 200, /local через опубликованный порт — 404, docker exec curl /local/arm → ARMED, /metrics внутри, docker stop за 154 мс с кодом 0, docker start → ARMED, база в /data.
+Открыто: #3 — потоки поднимает TASK-8 (сейчас порт StreamControl вызывается, драйвера нет); #7 — дописать сегменты (TASK-9) и не поднимать dead man's switch (TASK-8, отметка stopped_at в service_state уже пишется); #9 — сообщение уходит в Notifier, в Telegram его доставит TASK-10.
 <!-- SECTION:NOTES:END -->

@@ -17,6 +17,9 @@
 [server]
 port = 8080  # SENTINELA_PORT sets it too
 
+[metrics]
+port = 9464  # GET /metrics for Prometheus. Never publish it: the metrics show the guard's mode. 0 turns them off
+
 [log]
 level = "info"  # trace | debug | info | warn | error, or a filter such as "info,sentinela=debug". RUST_LOG wins
 

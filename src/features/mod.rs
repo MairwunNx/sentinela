@@ -1,3 +1,13 @@
+pub mod advance_mode;
+pub mod arm;
 pub mod check_config;
+pub mod disarm;
+pub mod handle_event;
 pub mod health;
+pub mod pause_alerts;
+pub mod report_event;
+pub mod resume_guard;
+pub mod serve_metrics;
 pub mod show_config_schema;
+pub mod show_mode;
+pub mod stop_service;

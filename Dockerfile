@@ -25,8 +25,10 @@ RUN apt-get update \
 COPY --from=server /src/target/release/sentinela /usr/local/bin/sentinela
 USER sentinela
 WORKDIR /data
-ENV SENTINELA_PORT=8080
-EXPOSE 8080
+# The database and the recordings live in /data: mount a volume there. 9464 serves /metrics for Prometheus only.
+ENV SENTINELA_PORT=8080 \
+  SENTINELA__STORAGE__DATA_DIR=/data
+EXPOSE 8080 9464
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl --fail --silent --show-error http://127.0.0.1:8080/health || exit 1
 ENTRYPOINT ["/usr/local/bin/sentinela"]

@@ -157,6 +157,21 @@
       },
       "type": "object"
     },
+    "Metrics": {
+      "additionalProperties": false,
+      "description": "Metrics for Prometheus, on a port of their own that no proxy publishes: they show the guard's mode.",
+      "properties": {
+        "port": {
+          "default": 9464,
+          "description": "The port of `GET /metrics`. 0 turns the metrics off.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Recording": {
       "additionalProperties": false,
       "description": "Recording while armed.",
@@ -318,6 +333,12 @@
       "$ref": "#/$defs/Log",
       "default": {
         "level": "info"
+      }
+    },
+    "metrics": {
+      "$ref": "#/$defs/Metrics",
+      "default": {
+        "port": 9464
       }
     },
     "recording": {

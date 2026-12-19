@@ -1,0 +1,51 @@
+use crate::shared::infra::db::Migration;
+
+/// Who asked for a change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Actor {
+    #[expect(dead_code, reason = "the bot (TASK-10) sends it")]
+    Bot,
+    #[expect(dead_code, reason = "the web app (TASK-15) sends it")]
+    Web,
+    /// The service itself: a delay ended, a detector saw someone.
+    System,
+    /// A request from the machine itself, through `/local/…`.
+    Local,
+}
+
+impl Actor {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bot => "bot",
+            Self::Web => "web",
+            Self::System => "system",
+            Self::Local => "local",
+        }
+    }
+}
+
+/// One line of the journal: what changed, who changed it, and when.
+#[derive(Debug, Clone)]
+pub struct AuditEntry {
+    pub at: i64,
+    pub actor: Actor,
+    /// `arm`, `disarm`, `pause`, `resume`, `exit-delay-over`, `intrusion`, `entry-delay-over`, `start`, `stop`.
+    pub action: &'static str,
+    pub from_mode: Option<&'static str>,
+    pub to_mode: Option<&'static str>,
+    pub detail: Option<String>,
+}
+
+pub const MIGRATIONS: [Migration; 1] = [Migration {
+    id: "2026-12-19-audit",
+    sql: "CREATE TABLE audit (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        from_mode TEXT,
+        to_mode TEXT,
+        detail TEXT
+    );
+    CREATE INDEX audit_at ON audit (at);",
+}];

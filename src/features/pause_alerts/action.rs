@@ -1,0 +1,34 @@
+use crate::entities::arming::{self, ArmingState};
+use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::shared::infra::db::Db;
+use crate::shared::lib::errors::AppError;
+use crate::shared::lib::time::now_ms;
+
+/// Silences notifications for some minutes, or ends the pause with 0. The guard keeps watching and recording.
+pub struct PauseAlerts {
+    db: Db,
+}
+
+/// A day: a longer silence is a disarmed guard in disguise.
+const MAX_MINUTES: u32 = 24 * 60;
+
+impl PauseAlerts {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+
+    pub fn run(&self, actor: Actor, minutes: u32) -> Result<ArmingState, AppError> {
+        if minutes > MAX_MINUTES {
+            return Err(AppError::InvalidInput(format!("a pause lasts at most {MAX_MINUTES} minutes")));
+        }
+        let now = now_ms();
+        self.db.run(|connection| {
+            let mut state = arming::read(connection)?;
+            state.pause_until = (minutes > 0).then(|| now + i64::from(minutes) * 60_000);
+            arming::update(connection, &state)?;
+            let (action, detail) = if minutes > 0 { ("pause", Some(format!("{minutes} min"))) } else { ("resume", None) };
+            audit::create(connection, &AuditEntry { at: now, actor, action, from_mode: None, to_mode: None, detail })?;
+            Ok::<_, AppError>(state)
+        })
+    }
+}

@@ -1,0 +1,73 @@
+use std::sync::Arc;
+
+use crate::entities::arming::{self, Command, Delays, Mode};
+use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::event;
+use crate::shared::infra::db::Db;
+use crate::shared::infra::events::{Event, EventKind};
+use crate::shared::infra::metrics::Metrics;
+use crate::shared::infra::notify::{Notification, Notifier};
+use crate::shared::lib::errors::AppError;
+use crate::shared::lib::time::now_ms;
+
+/// Takes one event from any source: counts it, and while guarded keeps it and lets an intrusion move the mode.
+/// Disarmed, the event reaches only the log.
+pub struct HandleEvent {
+    db: Db,
+    delays: Delays,
+    metrics: Arc<Metrics>,
+    notifier: Arc<dyn Notifier>,
+}
+
+impl HandleEvent {
+    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, notifier: Arc<dyn Notifier>) -> Self {
+        Self { db, delays, metrics, notifier }
+    }
+
+    pub fn run(&self, event: Event) -> Result<(), AppError> {
+        self.metrics.add_event(event.kind.as_str());
+        let now = now_ms();
+        let changed = self.db.run(|connection| {
+            let state = arming::read(connection)?;
+            if !state.mode.guards() {
+                return Ok::<_, AppError>(None);
+            }
+            event::create(connection, &event)?;
+            // A person or an opened door is an intrusion. Motion and sound alone wait for the incidents (TASK-13).
+            if !matches!(event.kind, EventKind::Person | EventKind::Contact) {
+                return Ok(None);
+            }
+            let command = Command::Intrusion { camera: event.camera.clone(), zone: event.zone.clone() };
+            let Some(next) = arming::next(&state, &command, now, &self.delays).ok().flatten() else { return Ok(None) };
+            arming::update(connection, &next)?;
+            let entry = AuditEntry {
+                at: now,
+                actor: Actor::System,
+                action: "intrusion",
+                from_mode: Some(state.mode.as_str()),
+                to_mode: Some(next.mode.as_str()),
+                detail: Some(format!("{} from {}", event.kind.as_str(), event.source)),
+            };
+            audit::create(connection, &entry)?;
+            Ok(Some((state, next)))
+        })?;
+        let Some((from, to)) = changed else {
+            tracing::info!(source = %event.source, kind = event.kind.as_str(), camera = event.camera.as_deref().unwrap_or("-"), "Event");
+            return Ok(());
+        };
+        self.metrics.add_transition(from.mode.as_str(), to.mode.as_str());
+        tracing::warn!(from = from.mode.as_str(), to = to.mode.as_str(), trigger = to.trigger.as_deref().unwrap_or("-"), "Intrusion");
+        let place = to.trigger.as_deref().unwrap_or("a camera");
+        let text = match to.mode {
+            Mode::EntryDelay => format!("Someone came in ({place}). Disarm within {} s, or the alarm starts.", self.delays.entry_ms / 1000),
+            Mode::Alarm => format!("ALARM: {} ({place}).", event.kind.as_str()),
+            _ => return Ok(()),
+        };
+        if to.pause_until.is_some_and(|until| now < until) {
+            tracing::info!("Notifications are paused: {text}");
+        } else {
+            self.notifier.send(Notification { text, urgent: to.mode == Mode::Alarm });
+        }
+        Ok(())
+    }
+}

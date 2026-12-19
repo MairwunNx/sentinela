@@ -1,9 +1,13 @@
 mod container;
 mod routes;
 
+use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
-use crate::features::{check_config, show_config_schema};
+use tokio::sync::watch;
+
+use crate::features::{advance_mode, check_config, handle_event, show_config_schema};
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
 
@@ -49,14 +53,119 @@ fn serve(env: &config::Env) -> ExitCode {
         tracing::warn!("{warning}");
     }
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("the runtime starts");
-    runtime.block_on(run(loaded.config));
-    ExitCode::SUCCESS
+    runtime.block_on(run(loaded.config))
 }
 
-async fn run(config: Config) {
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.server.port)).await.expect("the port is free");
-    tracing::info!(port = config.server.port, version = env!("CARGO_PKG_VERSION"), "Sentinela listens");
-    axum::serve(listener, routes::router(container::Container::new())).with_graceful_shutdown(shutdown()).await.expect("the server runs");
+/// How long a stop may take before the process exits anyway: `docker stop` kills at 10 seconds.
+const STOP_BUDGET: Duration = Duration::from_secs(8);
+
+async fn run(config: Config) -> ExitCode {
+    let mut container = match container::Container::new(&config) {
+        Ok(container) => container,
+        Err(error) => {
+            tracing::error!("Sentinela can't start: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match container.resume_guard.run() {
+        Ok(resumed) => {
+            if !resumed.clean_stop {
+                tracing::warn!("The last run didn't stop cleanly");
+            }
+            tracing::info!(
+                mode = resumed.state.mode.as_str(),
+                previous_version = resumed.previous_version.as_deref().unwrap_or("none"),
+                "Guard resumed"
+            );
+        }
+        Err(error) => {
+            tracing::error!("Can't resume the guard: {error}");
+            return ExitCode::FAILURE;
+        }
+    }
+    // Delays that ran out while the service was down end now, not a second later.
+    if let Err(error) = container.advance_mode.run() {
+        tracing::error!("Can't advance the guard's mode: {error}");
+    }
+
+    let (stop, stopped) = watch::channel(false);
+    let (bus, bus_out) = container.bus.take().expect("the bus starts once");
+    let mut tasks = Vec::new();
+    tasks.push(tokio::spawn(advance_mode::run(container.advance_mode.clone(), stopped.clone())));
+    tasks.push(tokio::spawn(handle_event::run(container.handle_event.clone(), bus_out)));
+    for source in container.sources.drain(..) {
+        tracing::info!(source = source.name(), "Source starts");
+        tasks.push(tokio::spawn(source.run(bus.clone())));
+    }
+    drop(bus);
+
+    let router = routes::router(&container).into_make_service_with_connect_info::<SocketAddr>();
+    let listener = match tokio::net::TcpListener::bind(("0.0.0.0", config.server.port)).await {
+        Ok(listener) => listener,
+        Err(error) => {
+            tracing::error!(port = config.server.port, "Can't listen: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut stopped_for_server = stopped.clone();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, router)
+            .with_graceful_shutdown(async move {
+                while !*stopped_for_server.borrow_and_update() {
+                    if stopped_for_server.changed().await.is_err() {
+                        break;
+                    }
+                }
+            })
+            .await
+    });
+    let metrics_server = if config.metrics.port > 0 {
+        let listener = match tokio::net::TcpListener::bind(("0.0.0.0", config.metrics.port)).await {
+            Ok(listener) => listener,
+            Err(error) => {
+                tracing::error!(port = config.metrics.port, "Can't listen for metrics: {error}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let router = routes::metrics_router(container.serve_metrics.clone());
+        let mut stopped_for_metrics = stopped.clone();
+        Some(tokio::spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(async move {
+                    while !*stopped_for_metrics.borrow_and_update() {
+                        if stopped_for_metrics.changed().await.is_err() {
+                            break;
+                        }
+                    }
+                })
+                .await
+        }))
+    } else {
+        None
+    };
+    tracing::info!(port = config.server.port, metrics_port = config.metrics.port, version = env!("CARGO_PKG_VERSION"), "Sentinela listens");
+
+    shutdown().await;
+    let started = Instant::now();
+    let _ = stop.send(true);
+    let drained = tokio::time::timeout(STOP_BUDGET, async {
+        let _ = server.await;
+        if let Some(metrics_server) = metrics_server {
+            let _ = metrics_server.await;
+        }
+    })
+    .await;
+    if drained.is_err() {
+        tracing::warn!("Requests still ran after {} s: stopping anyway", STOP_BUDGET.as_secs());
+    }
+    for task in tasks {
+        task.abort();
+    }
+    if let Err(error) = container.stop_service.run() {
+        tracing::error!("Can't record the stop: {error}");
+    }
+    tracing::info!(took_ms = started.elapsed().as_millis() as u64, "Sentinela stopped");
+    ExitCode::SUCCESS
 }
 
 /// Ctrl+C or SIGTERM, which `docker stop` sends.
