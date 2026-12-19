@@ -1,15 +1,15 @@
 ---
 id: TASK-5
 title: 'Туннель: сторона сервера'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T21:56:17Z'
+updated_date: '2026-12-19T22:00:13Z'
 field_updated_at:
-  status: '2026-12-19T20:09:55.684Z'
+  status: '2026-12-19T22:00:13.214Z'
   assignee: '2026-12-19T20:09:55.684Z'
-  content: '2026-12-19T21:56:17.760Z'
+  content: '2026-12-19T22:00:13.214Z'
 labels:
   - network
   - infra
@@ -47,6 +47,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T20:27:10Z'
     checked: {ac: [6]}
+  - at: '2026-12-19T22:00:13Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -59,11 +63,11 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 UDP 51820 открыт в `host.toml` и применён, SSH на 22 после этого работает
-- [ ] #2 Сервис `wg` в стеке поднимает интерфейс с ключом из `secrets.toml` (`SENTINELA_WG_PRIVATE_KEY`), у пира роутера `AllowedIPs` — только его адрес в туннеле и IP камер
-- [ ] #3 `go2rtc` 1.11.0 (тег проверен `docker manifest inspect`) работает в сетевом пространстве `wg`, его API и RTSP не опубликованы и не на `edge`
-- [ ] #4 Пароль Camera Account лежит в `secrets.toml` и доходит до go2rtc через Komodo, а не через git
-- [ ] #5 У каждого сервиса `mem_limit`, после деплоя проверены `free -m` и страница ops
+- [x] #1 UDP 51820 открыт в `host.toml` и применён, SSH на 22 после этого работает
+- [x] #2 Сервис `wg` в стеке поднимает интерфейс с ключом из `secrets.toml` (`SENTINELA_WG_PRIVATE_KEY`), у пира роутера `AllowedIPs` — только его адрес в туннеле и IP камер
+- [x] #3 `go2rtc` 1.11.0 (тег проверен `docker manifest inspect`) работает в сетевом пространстве `wg`, его API и RTSP не опубликованы и не на `edge`
+- [x] #4 Пароль Camera Account лежит в `secrets.toml` и доходит до go2rtc через Komodo, а не через git
+- [x] #5 У каждого сервиса `mem_limit`, после деплоя проверены `free -m` и страница ops
 - [x] #6 Пример `deploy/compose.yaml` и `deploy/go2rtc.example.yaml` в репозитории sentinela
 <!-- AC:END -->
 
@@ -126,7 +130,19 @@ Sentinela reaches your cameras through a WireGuard tunnel that your router opens
 4. A camera with RTSP paths other than Tapo's `stream1` and `stream2` goes into `go2rtc.yaml` under `streams:`, and its address into `CAMERAS` too.
 5. Configure your router as a WireGuard client of the server, then set `WG_PEER_PUBLIC_KEY` to its public key.
 6. Run `docker compose up -d`. Until the router's key is set, wg0 comes up without a peer.
+
+2026-12-19, пуш и деплой (согласие владельца — Q2):
+- <infra>: коммит 98f146f добавил ровно две строки secrets.toml — SENTINELA_TELEGRAM_BOT_TOKEN (TASK-28) и TELEGRAM_SESSION_STRING; остальные незакоммиченные правки владельца в secrets.toml не тронуты. scripts/secrets.py local выполнен. platform.py --plan: «Would restart: komodo-core». Пуш 104e2ff..98f146f, platform.yml (run 50544798058) зелёный: «Restarted: komodo-core», «Synced komodo/ from git», другие сервисы не перезапускались.
+- scripts/komodo.py <server> deploy sentinela: «Deployed sentinela». sentinela-wg-1 Up (healthy), опубликован только 51820/udp; sentinela-go2rtc-1 Up. Лог wg: «No router key yet: wg0 has no peer», wg0 10.77.0.1/24, слушает 51820 — пира нет до TASK-6, как и ожидалось. go2rtc 1.11.0: потоки cam-1, cam-1-sub, cam-2, cam-2-sub, логин и пароль подставлены (***), CAMERA_USER и CAMERA_PASSWORD в контейнере заданы (проверено без печати значений), в git — только [[SENTINELA_CAMERA_PASSWORD]].
+- Изоляция: wg только в сети sentinela_default; с edge API go2rtc не отвечает (curl по имени — таймаут), из сети стека отвечает.
+- Память: docker stats — wg 1,2 МиБ из 32, go2rtc 3,0 МиБ из 256. free -m: used 11248 из 15613, available 4365, swap 4013 из 6143 (было так и до деплоя, основное — соседний сервис, 8,5 ГБ). Данные страницы ops из Prometheus: стек sentinela — 2 контейнера, 4 MB; MemAvailable 28 %. В Loki появился stack=sentinela.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Серверная сторона туннеля работает на <server>: фаервол открывает UDP 51820 (SSH проверен вторым соединением), стек sentinela в Komodo поднимает wg0 (10.77.0.1/24, ключ из secrets.toml, без пира до TASK-6) и go2rtc 1.11.0 в его сетевом пространстве, ничего, кроме 51820/udp, не опубликовано и не на edge. По новому требованию камеры заданы одним списком CAMERAS (decision-17): AllowedIPs пира — адрес роутера и /32 каждой камеры, по два потока на камеру, выключенная камера роняет только свои потоки (проверено пробным стеком). Пароль Camera Account идёт из secrets.toml через Komodo. Память: 4 МБ на стек, free -m и данные ops проверены. Пример deploy/ в sentinela повторяет схему с общими адресами. Дальше: TASK-6 — ключ роутера в WG_PEER_PUBLIC_KEY; переименовать cam-1/cam-2, когда TASK-4 определит, какая камера где; текст страницы вики «Tunnel» — в заметках, перенести, когда появится <wiki>.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
