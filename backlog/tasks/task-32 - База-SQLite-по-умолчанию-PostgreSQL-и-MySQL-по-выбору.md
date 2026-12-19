@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T22:55:57Z'
-updated_date: '2026-12-19T23:15:01Z'
+updated_date: '2026-12-19T23:17:20Z'
 field_updated_at:
   status: '2026-12-19T23:00:30.902Z'
   assignee: '2026-12-19T23:00:30.902Z'
-  content: '2026-12-19T23:15:01.331Z'
+  content: '2026-12-19T23:17:20.436Z'
 labels:
   - core
 milestone: m-0
@@ -134,6 +134,12 @@ deploy/compose.yaml: сервис sentinela (build: .., том sentinela-data:/d
 CI: задача database с service containers postgres:19.0-trixie и mysql:9.7.4 гоняет scripts/db-smoke.sh на трёх базах; синтаксис проверен (YAML, команды psql/mysql с MYSQL_PWD/PGPASSWORD прогнаны в контейнерах), но сам прогон в GitHub Actions будет только после push — критерий #2 ждёт его.
 FAA: snapshot_database — фича (action + job), порт бакета shared/infra/bucket.rs, Db::snapshot_sqlite в shared/infra/db.rs, percent_encode переехал из entities/camera в shared/lib/url.rs (теперь его использует и db). faa-review по диффу: импорты только вниз, действия без SQL, DAL — CRUD своей таблицы, замечаний нет (PREFIX сделан приватным).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+База выбирается URL: SQLite по умолчанию (sqlite://<data_dir>/sentinela.db, WAL, одно соединение), PostgreSQL или MySQL с паролем из DATABASE_PASSWORD. sqlx 0.9.1 (any) вместо rusqlite, одна схема и одни миграции (правила диалекта — decision-20, proposed). SQLite раз в snapshot_hours уходит в бакет [storage] под snapshots/ (object_store 0.14.3), хранится snapshot_keep. Пример compose монтирует том /data, вики: Database (том, не сетевая ФС и не S3, снимки, восстановление) и Configuration. Проверено: scripts/db-smoke.sh зелёный на SQLite, PostgreSQL 19.0 и MySQL 9.7.4 локально в Docker; снимки и восстановление — с RustFS 1.1.0 и шагами вики через compose. Память: Linux VmRSS 6,2 → 9,4 МБ, бинарник 4,2 → 10,8 МБ. Открыт #2: задача CI database добавлена, но её первого прогона в GitHub Actions ещё нет — проверить после push.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
