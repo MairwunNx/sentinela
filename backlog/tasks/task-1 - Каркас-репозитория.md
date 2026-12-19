@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:16:07Z'
+updated_date: '2026-12-19T20:17:29Z'
 field_updated_at:
   status: '2026-12-19T20:10:07.964Z'
   assignee: '2026-12-19T20:10:07.964Z'
-  content: '2026-12-19T20:16:07.041Z'
+  content: '2026-12-19T20:17:29.761Z'
 labels:
   - repo
 milestone: m-0
@@ -66,6 +66,8 @@ modified_files:
   - src/shared/lib/mod.rs
   - Dockerfile
   - .dockerignore
+  - CLAUDE.md
+  - AGENTS.md
 priority: high
 type: chore
 ordinal: 1000
@@ -124,4 +126,10 @@ workflow_history:
 TypeScript 7.1.2: svelte-check 4.8.1 поддерживает его экспериментально, нужен `@sveltejs/ts-content-mapper` и `contentMappers` в tsconfig.json. Локально Bun 1.4.5, в Dockerfile — 1.5.0.
 
 Docker 29.10.2 локально (Docker Desktop запущен для проверки). Теги образов проверены `docker manifest inspect`: oven/bun:1.5.0, rust:1.100.1-slim-trixie, debian:trixie-20261218-slim. `docker build` проходит, контейнер: health «healthy», `/health` → 200, `/` → text/html, `id` → uid=10001(sentinela), `ffmpeg -version` → 7.1.6, `docker stop` → «Sentinela stops», код выхода 0. Размер образа 737 МБ: ffmpeg из Debian тянет mesa, SDL и прочее — кандидат на ужатие в аудите ресурсов (TASK-26).
+
+CLAUDE.md: описание, раскладка, правила (FAA-строка из faa-setup, Backlog.md, решения в backlog/decisions, без unit-тестов, типографика, короткие коммиты по-английски, секреты только в secrets.toml инфраструктуры, README продаёт, документация в вики), блок Backlog.md от backlog init сохранён в конце. AGENTS.md — симлинк на CLAUDE.md (ls -la: AGENTS.md -> CLAUDE.md).
+CLAUDE.local.md (git check-ignore: .gitignore:18) — дополнен поверх раздела TASK-4: ссылки на <infra>/CLAUDE.md, docs/add-a-project.md, <router-notes>, стек в stacks/sentinela/, деплой через ship.yml, путь к secrets.toml и вики, мой Telegram ID (из TELEGRAM_CHAT_ID, положительный — личный чат). Город и даты поездки неизвестны — TODO, спрошено.
+Проверка публичности: git grep по отслеживаемым файлам вне backlog/ не находит домашних адресов, имени сервера и путей к соседним репозиториям. Внутри backlog/ такие упоминания есть (doc-2, TASK-5, TASK-6, TASK-12 и References задач) — вынесено вопросом владельцу.
+rustc в каталоге проекта — 1.100.1 через rust-toolchain.toml.
+Текст для вики (создать, когда TASK-2 сделает репозиторий): страница «Development» — «Build the web app: `cd web && bun install && bun run build`. Run the server: `cargo run`, it listens on port 8080, `SENTINELA_PORT` changes it. `GET /health` answers `{"status":"ok","version":"0.1.0"}`, every other path serves the web app. During UI work run `bun run dev` in web/: Vite serves the app on port 5173 and passes the API to port 8080. Build the image: `docker build -t sentinela .`. The image runs as user 10001, keeps its data in /data, and checks /health every 30 seconds.»
 <!-- SECTION:NOTES:END -->
