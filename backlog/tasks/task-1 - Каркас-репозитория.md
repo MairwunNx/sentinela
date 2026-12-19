@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T20:13:48Z'
+updated_date: '2026-12-19T20:16:07Z'
 field_updated_at:
   status: '2026-12-19T20:10:07.964Z'
   assignee: '2026-12-19T20:10:07.964Z'
-  content: '2026-12-19T20:13:48.452Z'
+  content: '2026-12-19T20:16:07.041Z'
 labels:
   - repo
 milestone: m-0
@@ -64,6 +64,8 @@ modified_files:
   - src/shared/infra/config.rs
   - src/shared/infra/log.rs
   - src/shared/lib/mod.rs
+  - Dockerfile
+  - .dockerignore
 priority: high
 type: chore
 ordinal: 1000
@@ -120,4 +122,6 @@ workflow_history:
 Каркас собран. Проверено вживую: `cargo build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` — чисто. `SENTINELA_PORT=18080 cargo run`: `curl /health` → 200 `{"status":"ok","version":"0.1.0"}`; `/` и `/incidents/42` → 200 text/html (index.html); `/assets/index-*.js` → 200 text/javascript, `cache-control: public, max-age=31536000, immutable`; SIGTERM → «Sentinela stops», выход 0. `bun run build` и `bun run check` в web/ проходят, check ловит ошибку типов в .svelte (проверено намеренной ошибкой).
 Плагин faa поставлен: `claude plugin install faa --marketplace MairwunNx/Feature-Action-Architecture --scope project`, в .claude/settings.json — enabledPlugins и extraKnownMarketplaces. В этой сессии навыки не подгрузились (нужен перезапуск Claude Code), поэтому навыки faa и faa-review прочитаны из https://github.com/MairwunNx/Feature-Action-Architecture/blob/master/plugins/faa/skills/ напрямую. Ревью faa-review: нарушений нет; единственное расхождение с FAA — нет unit-тестов, так велит правило проекта.
 TypeScript 7.1.2: svelte-check 4.8.1 поддерживает его экспериментально, нужен `@sveltejs/ts-content-mapper` и `contentMappers` в tsconfig.json. Локально Bun 1.4.5, в Dockerfile — 1.5.0.
+
+Docker 29.10.2 локально (Docker Desktop запущен для проверки). Теги образов проверены `docker manifest inspect`: oven/bun:1.5.0, rust:1.100.1-slim-trixie, debian:trixie-20261218-slim. `docker build` проходит, контейнер: health «healthy», `/health` → 200, `/` → text/html, `id` → uid=10001(sentinela), `ffmpeg -version` → 7.1.6, `docker stop` → «Sentinela stops», код выхода 0. Размер образа 737 МБ: ffmpeg из Debian тянет mesa, SDL и прочее — кандидат на ужатие в аудите ресурсов (TASK-26).
 <!-- SECTION:NOTES:END -->
