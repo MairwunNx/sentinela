@@ -4,9 +4,9 @@ title: Telegram-бот
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:08Z'
+updated_date: '2026-12-19T22:21:03Z'
 field_updated_at:
-  content: '2026-12-19T19:54:08.353Z'
+  content: '2026-12-19T22:21:03.725Z'
 labels:
   - telegram
 milestone: m-0
@@ -48,4 +48,5 @@ workflow_history:
 - [ ] #7 Кнопки проверяют, что инцидент ещё актуален, повторное нажатие не ломает состояние
 - [ ] #8 Команды, кнопки и тревоги проверены агентом от моего аккаунта через telegram-mcp
 - [ ] #9 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [ ] #10 Просмотр из Telegram: кнопка меню бота и команды `/live` и `/archive` открывают Mini App на живом видео камер и на архиве записей (таймлайн из TASK-20)
 <!-- AC:END -->
