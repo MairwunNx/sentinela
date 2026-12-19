@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T22:24:46Z'
-updated_date: '2026-12-19T22:40:14Z'
+updated_date: '2026-12-19T22:51:13Z'
 field_updated_at:
   status: '2026-12-19T22:40:14.753Z'
   assignee: '2026-12-19T22:31:22.751Z'
-  content: '2026-12-19T22:40:14.601Z'
+  content: '2026-12-19T22:51:13.107Z'
 labels:
   - core
 milestone: m-0
@@ -111,6 +111,8 @@ workflow_history:
 По просьбе владельца: получатели Telegram — список [[telegram.users]], у каждого ровно одно из id (целое > 0) или username (5–32 символа, буквы, цифры, _, с @ или без), плюс role admin | viewer (по умолчанию admin). Имя в ID превращает бот при первом /start (TASK-10), не конфиг. TELEGRAM_CHAT_ID как своё имя не читается: получателей задаёт список.
 Проверено запуском (sentinela config check): хороший файл с тремя камерами (tapo, выключенная, generic с паролем из ${ATTIC_PASSWORD:?…}), профиль prod-eu с extends, SENTINELA__RECORDING__BUDGET_GB=50 → 50 (environment), SENTINELA__CAMERAS__1__ENABLED=true, CAMERAS=hallway=…,porch=… (адрес из окружения, porch добавлена), SENTINELA__ARMING__ENTRY_ZONES="entry, hall" → список. Ошибки с путём: recording.budget_gbs: unknown field; cameras[1].url: invalid type; arming.entry_delay_seconds: must be from 0 to 300, not 900; cameras[0]: give address or url, not both; cameras[0].name; telegram.users[0].username; неверный TOML; цикл профилей a → b → a; неизвестный профиль; профиль без файла; SENTINELA_CONFIG на несуществующий файл; SENTINELA_PORT=abc; SENTINELA__CAMERAS__3__… вне списка; ${NAME:?msg} без переменной; telegram.bot_token = 123… → «must be text» без значения. $${HOME} → буквальный ${HOME}, незаданная ${UNSET_VAR} → пусто и предупреждение. Секреты в отчёте: «set …6677», «set …MNOP», «unset», пароль в URL — «viewer:…@». Сервер без файла: /health отвечает, SIGTERM — «Sentinela stops»; сломанный конфиг — выход 2 с сообщением.
 Вывод CLI на английском («set …1234», «unset») — весь интерфейс бинарника английский.
+
+2026-12-19, дополнение владельца (decision-19, TASK-30): [storage] — endpoint, bucket, region (auto), access_key_id и secret_access_key как секреты (свои имена AWS_ACCESS_KEY_ID и AWS_SECRET_ACCESS_KEY), budget_gb 30, incident_retention_days 90, upload_queue_gb 5 (очередь выгрузки на диске). recording.budget_gb и recording.incident_retention_days переехали в storage, пример критерия #3 теперь SENTINELA__STORAGE__BUDGET_GB. У камеры ptz (tapo — true, generic — false по умолчанию), config check пишет «turns». Неполный набор полей бакета — предупреждение, endpoint без http(s) и бакет не из 3–63 символов — ошибка. Проверено: config check с s3.toml и ключами из окружения («set …ABCD»), без ключей — предупреждение, endpoint "r2.example" — ошибка, старый recording.budget_gb — unknown field, upload_queue_gb=0 — must be from 0.1 to 1000. Сама выгрузка — TASK-9.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

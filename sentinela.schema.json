@@ -92,6 +92,14 @@
           "default": "tapo",
           "description": "tapo builds the stream paths from `address`, generic takes `url`."
         },
+        "ptz": {
+          "default": null,
+          "description": "Whether the camera turns (pan and tilt), so the bot and the web app show the arrows. Tapo cameras do by\ndefault, others don't.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "sub_url": {
           "default": null,
           "description": "The full RTSP URL of the substream, if the camera has one.",
@@ -176,27 +184,11 @@
       "additionalProperties": false,
       "description": "Recording while armed.",
       "properties": {
-        "budget_gb": {
-          "default": 25.0,
-          "description": "The disk Sentinela may fill with recordings, in gigabytes. The oldest segments no incident holds go first.",
-          "format": "double",
-          "maximum": 100000,
-          "minimum": 1,
-          "type": "number"
-        },
         "buffer_minutes": {
           "default": 15,
           "description": "Minutes of the main stream kept in the ring buffer.",
           "format": "uint32",
           "maximum": 240,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "incident_retention_days": {
-          "default": 90,
-          "description": "Days an incident's recordings stay.",
-          "format": "uint32",
-          "maximum": 3650,
           "minimum": 1,
           "type": "integer"
         }
@@ -220,12 +212,75 @@
     },
     "Storage": {
       "additionalProperties": false,
-      "description": "Where Sentinela keeps its data.",
+      "description": "Where Sentinela keeps its data: the database on the server, the video in an S3-compatible bucket such as\nCloudflare R2. The server's disk holds only the queue of segments waiting for the upload.",
       "properties": {
+        "access_key_id": {
+          "default": null,
+          "description": "The access key's ID. `AWS_ACCESS_KEY_ID` sets it too.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "bucket": {
+          "default": null,
+          "description": "The bucket for the recordings.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "budget_gb": {
+          "default": 30.0,
+          "description": "The space recordings may take in the bucket, in gigabytes. The oldest segments no incident holds go first.",
+          "format": "double",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "number"
+        },
         "data_dir": {
           "default": "data",
-          "description": "The folder for the database and the recordings. The image sets it to `/data`.",
+          "description": "The folder for the database and the upload queue. The image sets it to `/data`.",
           "type": "string"
+        },
+        "endpoint": {
+          "default": null,
+          "description": "The bucket's S3 endpoint, such as `https://<account>.r2.cloudflarestorage.com`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "incident_retention_days": {
+          "default": 90,
+          "description": "Days an incident's recordings stay in the bucket.",
+          "format": "uint32",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "region": {
+          "default": "auto",
+          "description": "The bucket's region: `auto` for R2.",
+          "type": "string"
+        },
+        "secret_access_key": {
+          "default": null,
+          "description": "The access key's secret. Keep it in `AWS_SECRET_ACCESS_KEY` rather than in the file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "upload_queue_gb": {
+          "default": 5.0,
+          "description": "The server's disk the upload queue may take while the bucket is out of reach, in gigabytes. Past it, the\noldest segments no incident holds go first.",
+          "format": "double",
+          "maximum": 1000,
+          "minimum": 0.1,
+          "type": "number"
         }
       },
       "type": "object"
@@ -344,9 +399,7 @@
     "recording": {
       "$ref": "#/$defs/Recording",
       "default": {
-        "budget_gb": 25.0,
-        "buffer_minutes": 15,
-        "incident_retention_days": 90
+        "buffer_minutes": 15
       }
     },
     "server": {
@@ -358,7 +411,15 @@
     "storage": {
       "$ref": "#/$defs/Storage",
       "default": {
-        "data_dir": "data"
+        "access_key_id": null,
+        "bucket": null,
+        "budget_gb": 30.0,
+        "data_dir": "data",
+        "endpoint": null,
+        "incident_retention_days": 90,
+        "region": "auto",
+        "secret_access_key": null,
+        "upload_queue_gb": 5.0
       }
     },
     "telegram": {

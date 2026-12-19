@@ -31,11 +31,13 @@ pub fn environment() -> Env {
 pub const DEFAULT_PATHS: [&str; 2] = ["sentinela.toml", "/etc/sentinela/sentinela.toml"];
 
 /// Variables under their own names, each the same as a `SENTINELA__` one. `CAMERAS` is handled apart.
-const OWN_NAMES: [(&str, &str); 4] = [
+const OWN_NAMES: [(&str, &str); 6] = [
     ("SENTINELA_PORT", "server.port"),
     ("CAMERA_USER", "camera_account.user"),
     ("CAMERA_PASSWORD", "camera_account.password"),
     ("TELEGRAM_BOT_TOKEN", "telegram.bot_token"),
+    ("AWS_ACCESS_KEY_ID", "storage.access_key_id"),
+    ("AWS_SECRET_ACCESS_KEY", "storage.secret_access_key"),
 ];
 
 /// Why the start stops. The message names the field's path and never a secret's value.
@@ -325,6 +327,7 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
                 return Err(format!("{at}.zones[{zone_index}]: {zone:?} must be 1–32 lower-case letters, digits, and hyphens"));
             }
         }
+        camera.ptz = Some(camera.ptz.unwrap_or(camera.profile == CameraProfile::Tapo));
         camera.address = camera.address.take().filter(|address| !address.trim().is_empty());
         camera.url = camera.url.take().filter(|url| !url.trim().is_empty());
         camera.sub_url = camera.sub_url.take().filter(|url| !url.trim().is_empty());
@@ -383,10 +386,34 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     if !config.cameras.iter().any(|camera| camera.enabled) {
         warnings.push("cameras: none is on, so there's nothing to guard".into());
     }
-    for secret in [&mut config.camera_account.password, &mut config.telegram.bot_token] {
+    let storage = &mut config.storage;
+    storage.endpoint = storage.endpoint.take().filter(|endpoint| !endpoint.trim().is_empty());
+    storage.bucket = storage.bucket.take().filter(|bucket| !bucket.trim().is_empty());
+    if let Some(endpoint) = &storage.endpoint
+        && !(endpoint.starts_with("https://") || endpoint.starts_with("http://"))
+    {
+        return Err("storage.endpoint: must start with https:// or http://".into());
+    }
+    if let Some(bucket) = &storage.bucket
+        && !(3..=63).contains(&bucket.len())
+    {
+        return Err(format!("storage.bucket: {bucket:?} must be 3–63 characters"));
+    }
+    for secret in
+        [&mut config.camera_account.password, &mut config.telegram.bot_token, &mut storage.access_key_id, &mut storage.secret_access_key]
+    {
         *secret = secret.take().filter(|secret| !secret.expose().is_empty());
     }
     config.camera_account.user = config.camera_account.user.take().filter(|user| !user.is_empty());
+    let storage = &config.storage;
+    let set = [storage.endpoint.is_some(), storage.bucket.is_some(), storage.access_key_id.is_some(), storage.secret_access_key.is_some()];
+    if set.contains(&true) && set.contains(&false) {
+        warnings.push(
+            "storage: the bucket needs endpoint, bucket, access_key_id, and secret_access_key: without all four nothing is uploaded".into(),
+        );
+    } else if !set.contains(&true) {
+        warnings.push("storage: no bucket yet, so recordings only wait in the upload queue".into());
+    }
     Ok(config)
 }
 

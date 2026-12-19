@@ -29,7 +29,8 @@ pub fn run(check_config: &CheckConfig, loaded: Result<Loaded, ConfigError>) -> E
         for camera in &report.cameras {
             let state = if camera.enabled { "on " } else { "off" };
             let zones = if camera.zones.is_empty() { "no zones".to_owned() } else { format!("zones {}", camera.zones.join(", ")) };
-            println!("  {} {state}  {zones}", camera.name);
+            let turns = if camera.ptz { ", turns" } else { "" };
+            println!("  {} {state}  {zones}{turns}", camera.name);
             println!("    main {}", camera.main);
             if let Some(sub) = &camera.sub {
                 println!("    sub  {sub}");

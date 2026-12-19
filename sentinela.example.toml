@@ -5,7 +5,7 @@
 # keeps the code's default, which the comments show.
 #
 # The environment wins over the file. SENTINELA__<PATH> overrides any key, with a double underscore between the
-# parts and a number for a list's item: SENTINELA__RECORDING__BUDGET_GB=40, SENTINELA__CAMERAS__0__ENABLED=false.
+# parts and a number for a list's item: SENTINELA__STORAGE__BUDGET_GB=40, SENTINELA__CAMERAS__0__ENABLED=false.
 #
 # ${NAME} takes a value from the environment, ${NAME:-default} gives a fallback when NAME is unset or empty,
 # ${NAME-default} only when it's unset, ${NAME:?message} stops the start when NAME is unset or empty. $${ is a
@@ -23,8 +23,17 @@ port = 9464  # GET /metrics for Prometheus. Never publish it: the metrics show t
 [log]
 level = "info"  # trace | debug | info | warn | error, or a filter such as "info,sentinela=debug". RUST_LOG wins
 
+# The database stays on the server, the video goes to an S3-compatible bucket (Cloudflare R2, MinIO, AWS S3).
+# The server's disk keeps only the segments waiting for the upload.
 [storage]
-data_dir = "data"  # the database and the recordings. The image sets /data
+data_dir = "data"                                       # the database and the upload queue. The image sets /data
+endpoint = "https://<account>.r2.cloudflarestorage.com"
+bucket = "sentinela-video"                              # 3–63 characters
+region = "auto"                                         # auto for R2
+# access_key_id and secret_access_key: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, never in the file
+budget_gb = 30                  # 1–100000: the bucket's space for recordings. The oldest segments no incident holds go first
+incident_retention_days = 90    # 1–3650
+upload_queue_gb = 5             # 0.1–1000: the server's disk for segments while the bucket is out of reach
 
 [arming]
 exit_delay_seconds = 60   # 0–600: time to leave after you arm
@@ -32,9 +41,7 @@ entry_delay_seconds = 30  # 0–300: time to disarm after motion in an entry zon
 entry_zones = ["entry"]   # elsewhere the alarm is instant
 
 [recording]
-budget_gb = 25                 # 1–100000: the disk recordings may take. The oldest segments no incident holds go first
-buffer_minutes = 15            # 1–240: the main stream's ring buffer
-incident_retention_days = 90   # 1–3650
+buffer_minutes = 15  # 1–240: the main stream's ring buffer
 
 # The cameras' local account (Tapo: “Camera Account” in the app), used by every camera that names none of its own.
 [camera_account]
@@ -50,6 +57,7 @@ address = "192.168.1.20"  # host or IP, :port if not 554
 profile = "tapo"          # tapo: rtsp://<address>:554/stream1 and /stream2
 zones = ["entry"]
 enabled = true
+ptz = true                # it turns: the bot and the web app show the arrows. tapo: true, generic: false
 
 [[cameras]]
 name = "garden"

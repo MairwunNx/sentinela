@@ -65,17 +65,48 @@ impl Default for Log {
     }
 }
 
-/// Where Sentinela keeps its data.
+/// Where Sentinela keeps its data: the database on the server, the video in an S3-compatible bucket such as
+/// Cloudflare R2. The server's disk holds only the queue of segments waiting for the upload.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Storage {
-    /// The folder for the database and the recordings. The image sets it to `/data`.
+    /// The folder for the database and the upload queue. The image sets it to `/data`.
     pub data_dir: String,
+    /// The bucket's S3 endpoint, such as `https://<account>.r2.cloudflarestorage.com`.
+    pub endpoint: Option<String>,
+    /// The bucket for the recordings.
+    pub bucket: Option<String>,
+    /// The bucket's region: `auto` for R2.
+    pub region: String,
+    /// The access key's ID. `AWS_ACCESS_KEY_ID` sets it too.
+    pub access_key_id: Option<Secret>,
+    /// The access key's secret. Keep it in `AWS_SECRET_ACCESS_KEY` rather than in the file.
+    pub secret_access_key: Option<Secret>,
+    /// The space recordings may take in the bucket, in gigabytes. The oldest segments no incident holds go first.
+    #[schemars(range(min = 1, max = 100000))]
+    pub budget_gb: f64,
+    /// Days an incident's recordings stay in the bucket.
+    #[schemars(range(min = 1, max = 3650))]
+    pub incident_retention_days: u32,
+    /// The server's disk the upload queue may take while the bucket is out of reach, in gigabytes. Past it, the
+    /// oldest segments no incident holds go first.
+    #[schemars(range(min = 0.1, max = 1000))]
+    pub upload_queue_gb: f64,
 }
 
 impl Default for Storage {
     fn default() -> Self {
-        Self { data_dir: "data".into() }
+        Self {
+            data_dir: "data".into(),
+            endpoint: None,
+            bucket: None,
+            region: "auto".into(),
+            access_key_id: None,
+            secret_access_key: None,
+            budget_gb: 30.0,
+            incident_retention_days: 90,
+            upload_queue_gb: 5.0,
+        }
     }
 }
 
@@ -103,20 +134,14 @@ impl Default for Arming {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Recording {
-    /// The disk Sentinela may fill with recordings, in gigabytes. The oldest segments no incident holds go first.
-    #[schemars(range(min = 1, max = 100000))]
-    pub budget_gb: f64,
     /// Minutes of the main stream kept in the ring buffer.
     #[schemars(range(min = 1, max = 240))]
     pub buffer_minutes: u32,
-    /// Days an incident's recordings stay.
-    #[schemars(range(min = 1, max = 3650))]
-    pub incident_retention_days: u32,
 }
 
 impl Default for Recording {
     fn default() -> Self {
-        Self { budget_gb: 25.0, buffer_minutes: 15, incident_retention_days: 90 }
+        Self { buffer_minutes: 15 }
     }
 }
 
@@ -162,6 +187,10 @@ pub struct CameraConfig {
     /// The full RTSP URL of the substream, if the camera has one.
     #[serde(default)]
     pub sub_url: Option<String>,
+    /// Whether the camera turns (pan and tilt), so the bot and the web app show the arrows. Tapo cameras do by
+    /// default, others don't.
+    #[serde(default)]
+    pub ptz: Option<bool>,
     /// The zones the camera watches, such as `entry`.
     #[serde(default)]
     pub zones: Vec<String>,

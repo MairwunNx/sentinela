@@ -8,6 +8,8 @@ pub struct Camera {
     /// Off: listed, but no stream is pulled. Nothing about one camera holds back another.
     pub enabled: bool,
     pub zones: Vec<String>,
+    /// Whether it turns: the bot and the web app show the arrows.
+    pub ptz: bool,
     /// The main stream's URL. It may carry the password, so it is a secret.
     pub main: Secret,
     /// The substream's URL, if the camera has one.
@@ -33,6 +35,7 @@ impl Camera {
             name: config.name.clone(),
             enabled: config.enabled,
             zones: config.zones.clone(),
+            ptz: config.ptz.unwrap_or(config.profile == CameraProfile::Tapo),
             main: Secret::new(main),
             sub: sub.map(Secret::new),
         }

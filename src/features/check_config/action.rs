@@ -18,6 +18,7 @@ pub struct Row {
 pub struct CameraRow {
     pub name: String,
     pub enabled: bool,
+    pub ptz: bool,
     pub zones: Vec<String>,
     pub main: String,
     pub sub: Option<String>,
@@ -64,6 +65,7 @@ impl CheckConfig {
                 CameraRow {
                     name: camera.name,
                     enabled: camera.enabled,
+                    ptz: camera.ptz,
                     zones: camera.zones,
                     main: mask_url(camera.main.expose()),
                     sub: camera.sub.as_ref().map(|sub| mask_url(sub.expose())),
