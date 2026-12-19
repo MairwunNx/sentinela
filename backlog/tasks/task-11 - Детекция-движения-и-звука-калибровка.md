@@ -4,9 +4,9 @@ title: Детекция движения и звука, калибровка
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:08Z'
+updated_date: '2026-12-19T23:44:41Z'
 field_updated_at:
-  content: '2026-12-19T19:54:08.443Z'
+  content: '2026-12-19T23:44:41.497Z'
 labels:
   - detection
 milestone: m-0
@@ -41,3 +41,9 @@ workflow_history:
 - [ ] #5 CPU на две камеры замерен и записан в doc-2
 - [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Из TASK-15 (2026-12-20): веб-API ждёт калибровку — добавить маршрут под /api/ (за сессией, менять только admin через session::require_admin) и закрыть часть критерия #3 TASK-15.
+<!-- SECTION:NOTES:END -->

@@ -4,9 +4,9 @@ title: 'Запись: кольцевой буфер, сегменты и бюд�
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:25:48Z'
+updated_date: '2026-12-19T23:44:41Z'
 field_updated_at:
-  content: '2026-12-19T23:25:48.954Z'
+  content: '2026-12-19T23:44:41.348Z'
 labels:
   - recording
 milestone: m-0
@@ -52,4 +52,6 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: владелец решил хранить видео не на диске сервера, а в S3 (decision-19): критерии #1 и #3 переписаны, добавлены очередь при недоступном хранилище и совместимость с S3.
+
+Из TASK-15 (2026-12-20): веб-API ждёт клипы — добавить маршрут под /api/ (за сессией, см. features/take_snapshot как образец) и закрыть часть критерия #3 TASK-15.
 <!-- SECTION:NOTES:END -->
