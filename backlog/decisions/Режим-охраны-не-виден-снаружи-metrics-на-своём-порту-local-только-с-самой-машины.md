@@ -1,10 +1,11 @@
 ---
+updated_date: '2026-12-19T22:55:43Z'
 id: decision-18
 title: >-
   Режим охраны не виден снаружи: /metrics на своём порту, /local только с самой
   машины
 date: '2026-12-19T22:48:37Z'
-status: proposed
+status: accepted
 ---
 ## Context
 
