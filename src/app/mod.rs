@@ -1,3 +1,4 @@
+mod commands;
 mod container;
 mod routes;
 
@@ -7,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
-use crate::features::{advance_mode, check_config, handle_event, show_config_schema, snapshot_database};
+use crate::features::{advance_mode, check_config, deliver_notification, handle_event, show_config_schema, snapshot_database};
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
 
@@ -93,6 +94,15 @@ async fn run(config: Config) -> ExitCode {
     let mut tasks = Vec::new();
     tasks.push(tokio::spawn(advance_mode::run(container.advance_mode.clone(), stopped.clone())));
     tasks.push(tokio::spawn(handle_event::run(container.handle_event.clone(), bus_out)));
+    let outbox = container.outbox.take().expect("the outbox starts once");
+    tasks.push(tokio::spawn(deliver_notification::run(container.deliver_notification.clone(), outbox)));
+    let inbox = container.inbox.take().expect("the inbox starts once");
+    tasks.push(tokio::spawn(container.commands.clone().run(inbox)));
+    if let Some(telegram) = container.telegram.clone() {
+        let inbox = container.inbox_sender.clone();
+        tracing::info!("Telegram listens for commands");
+        tasks.push(tokio::spawn(async move { telegram.listen(inbox).await }));
+    }
     if let Some(snapshot) = &container.snapshot_database {
         tasks.push(tokio::spawn(snapshot_database::run(snapshot.clone(), stopped.clone())));
     }

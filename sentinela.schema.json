@@ -236,6 +236,26 @@
       },
       "type": "object"
     },
+    "Language": {
+      "description": "The languages the service speaks.",
+      "oneOf": [
+        {
+          "const": "en",
+          "description": "English.",
+          "type": "string"
+        },
+        {
+          "const": "es",
+          "description": "Spanish.",
+          "type": "string"
+        },
+        {
+          "const": "ru",
+          "description": "Russian.",
+          "type": "string"
+        }
+      ]
+    },
     "Log": {
       "additionalProperties": false,
       "description": "The log on stdout.",
@@ -259,6 +279,34 @@
           "maximum": 65535,
           "minimum": 0,
           "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Notify": {
+      "additionalProperties": false,
+      "description": "Notifications on every channel: the language by default and the channels besides Telegram.",
+      "properties": {
+        "language": {
+          "$ref": "#/$defs/Language",
+          "default": "en",
+          "description": "en, es, or ru: the language of every recipient that names none of their own."
+        },
+        "web_url": {
+          "default": null,
+          "description": "The web app's public address, such as `https://sentinela.example.com`. A channel without buttons links its\nactions there.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "webhooks": {
+          "default": [],
+          "description": "Webhooks: each notification is a POST of JSON to the URL.",
+          "items": {
+            "$ref": "#/$defs/WebhookConfig"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -292,6 +340,26 @@
         }
       },
       "type": "object"
+    },
+    "Severity": {
+      "description": "How much a notification matters. Each recipient sets the lowest it wants.",
+      "oneOf": [
+        {
+          "const": "info",
+          "description": "The guard turned on, a pause ended: worth knowing, never urgent.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "Someone came in through an entry zone, a camera went quiet.",
+          "type": "string"
+        },
+        {
+          "const": "critical",
+          "description": "The alarm.",
+          "type": "string"
+        }
+      ]
     },
     "Storage": {
       "additionalProperties": false,
@@ -420,6 +488,23 @@
             "null"
           ]
         },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Language"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The language of this user's alerts and answers. Empty means `notify.language`."
+        },
+        "min_severity": {
+          "$ref": "#/$defs/Severity",
+          "default": "info",
+          "description": "The least severe alerts this user gets: info, warning, or critical."
+        },
         "role": {
           "$ref": "#/$defs/TelegramRole",
           "default": "admin",
@@ -434,6 +519,51 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "WebhookConfig": {
+      "additionalProperties": false,
+      "description": "One webhook.",
+      "properties": {
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Language"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The language of the texts. Empty means `notify.language`."
+        },
+        "min_severity": {
+          "$ref": "#/$defs/Severity",
+          "default": "info",
+          "description": "The least severe notifications it gets: info, warning, or critical."
+        },
+        "name": {
+          "description": "Lower-case letters, digits, and hyphens, such as `home-assistant`. The delivery journal uses it.",
+          "type": "string"
+        },
+        "token": {
+          "default": null,
+          "description": "Sent as `Authorization: Bearer …`. Keep it in the environment through `${…}`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "writeOnly": true
+        },
+        "url": {
+          "description": "The http:// or https:// address the JSON goes to.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ],
       "type": "object"
     }
   },
@@ -495,6 +625,14 @@
       "$ref": "#/$defs/Metrics",
       "default": {
         "port": 9464
+      }
+    },
+    "notify": {
+      "$ref": "#/$defs/Notify",
+      "default": {
+        "language": "en",
+        "web_url": null,
+        "webhooks": []
       }
     },
     "recording": {

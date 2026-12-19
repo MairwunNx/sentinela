@@ -18,7 +18,7 @@ use crate::shared::infra::db::Backend;
 use crate::shared::lib::expand::expand;
 use crate::shared::lib::tree::{self, Step};
 
-pub use model::{AlarmTrigger, CameraAccount, CameraConfig, CameraProfile, Config, Storage};
+pub use model::{AlarmTrigger, CameraAccount, CameraConfig, CameraProfile, Config, Storage, TelegramRole};
 
 /// The environment, as a map, so a load reads no global state.
 pub type Env = BTreeMap<String, String>;
@@ -398,6 +398,30 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     }
     if !config.cameras.iter().any(|camera| camera.enabled) {
         warnings.push("cameras: none is on, so there's nothing to guard".into());
+    }
+    let notify = &mut config.notify;
+    notify.web_url = notify.web_url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
+    if let Some(url) = &notify.web_url
+        && !(url.starts_with("https://") || url.starts_with("http://"))
+    {
+        return Err("notify.web_url: must start with https:// or http://".into());
+    }
+    let mut hooks: Vec<&str> = Vec::new();
+    for (index, webhook) in notify.webhooks.iter().enumerate() {
+        let at = format!("notify.webhooks[{index}]");
+        if !is_name(&webhook.name) {
+            return Err(format!("{at}.name: {:?} must be 1–32 lower-case letters, digits, and hyphens", webhook.name));
+        }
+        if hooks.contains(&webhook.name.as_str()) {
+            return Err(format!("{at}.name: {} is already taken by another webhook", webhook.name));
+        }
+        hooks.push(&webhook.name);
+        if !(webhook.url.starts_with("https://") || webhook.url.starts_with("http://")) {
+            return Err(format!("{at}.url: must start with https:// or http://"));
+        }
+    }
+    if !notify.webhooks.is_empty() && notify.web_url.is_none() {
+        warnings.push("notify.web_url: unset, so the webhooks get no links for their actions".into());
     }
     let storage = &mut config.storage;
     storage.endpoint = storage.endpoint.take().filter(|endpoint| !endpoint.trim().is_empty());

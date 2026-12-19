@@ -3,6 +3,7 @@
 pub mod errors;
 pub mod expand;
 pub mod secret;
+pub mod sign;
 pub mod time;
 pub mod tree;
 pub mod url;

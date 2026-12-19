@@ -3,6 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::shared::infra::notify::{Language, Severity};
 use crate::shared::lib::secret::Secret;
 
 /// Sentinela's settings: the code's defaults, then `sentinela.toml`, then the environment.
@@ -22,6 +23,7 @@ pub struct Config {
     /// Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.
     pub cameras: Vec<CameraConfig>,
     pub telegram: Telegram,
+    pub notify: Notify,
 }
 
 /// The HTTP server: the API and the web app.
@@ -285,6 +287,12 @@ pub struct TelegramUser {
     /// admin arms, disarms, and watches; viewer only watches and gets the alerts.
     #[serde(default)]
     pub role: TelegramRole,
+    /// The language of this user's alerts and answers. Empty means `notify.language`.
+    #[serde(default)]
+    pub language: Option<Language>,
+    /// The least severe alerts this user gets: info, warning, or critical.
+    #[serde(default)]
+    pub min_severity: Severity,
 }
 
 /// What a Telegram user may do.
@@ -296,4 +304,36 @@ pub enum TelegramRole {
     Admin,
     /// Gets the alerts and watches, changes nothing.
     Viewer,
+}
+
+/// Notifications on every channel: the language by default and the channels besides Telegram.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Notify {
+    /// en, es, or ru: the language of every recipient that names none of their own.
+    pub language: Language,
+    /// The web app's public address, such as `https://sentinela.example.com`. A channel without buttons links its
+    /// actions there.
+    pub web_url: Option<String>,
+    /// Webhooks: each notification is a POST of JSON to the URL.
+    pub webhooks: Vec<WebhookConfig>,
+}
+
+/// One webhook.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WebhookConfig {
+    /// Lower-case letters, digits, and hyphens, such as `home-assistant`. The delivery journal uses it.
+    pub name: String,
+    /// The http:// or https:// address the JSON goes to.
+    pub url: String,
+    /// Sent as `Authorization: Bearer …`. Keep it in the environment through `${…}`.
+    #[serde(default)]
+    pub token: Option<Secret>,
+    /// The language of the texts. Empty means `notify.language`.
+    #[serde(default)]
+    pub language: Option<Language>,
+    /// The least severe notifications it gets: info, warning, or critical.
+    #[serde(default)]
+    pub min_severity: Severity,
 }

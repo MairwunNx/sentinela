@@ -3,7 +3,7 @@ use crate::shared::infra::db::Migration;
 /// Who asked for a change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Actor {
-    #[expect(dead_code, reason = "the bot (TASK-10) sends it")]
+    /// A command or a button from a two-way channel, such as Telegram.
     Bot,
     #[expect(dead_code, reason = "the web app (TASK-15) sends it")]
     Web,

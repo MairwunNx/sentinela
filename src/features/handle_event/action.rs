@@ -7,8 +7,9 @@ use crate::entities::event;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::events::{Event, EventKind};
 use crate::shared::infra::metrics::Metrics;
-use crate::shared::infra::notify::{Notification, Notifier};
+use crate::shared::infra::notify::{Notification, Outbox, Severity, Text};
 use crate::shared::lib::errors::AppError;
+use crate::shared::lib::sign::Signer;
 use crate::shared::lib::time::now_ms;
 
 /// Takes one event from any source: counts it, and while guarded keeps it and lets an alarm trigger move the mode.
@@ -17,14 +18,22 @@ pub struct HandleEvent {
     db: Db,
     delays: Delays,
     metrics: Arc<Metrics>,
-    notifier: Arc<dyn Notifier>,
+    outbox: Outbox,
+    signer: Arc<Signer>,
     /// The config's alarm triggers, while nobody chose others.
     default_triggers: Vec<EventKind>,
 }
 
 impl HandleEvent {
-    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, notifier: Arc<dyn Notifier>, default_triggers: Vec<EventKind>) -> Self {
-        Self { db, delays, metrics, notifier, default_triggers }
+    pub fn new(
+        db: Db,
+        delays: Delays,
+        metrics: Arc<Metrics>,
+        outbox: Outbox,
+        signer: Arc<Signer>,
+        default_triggers: Vec<EventKind>,
+    ) -> Self {
+        Self { db, delays, metrics, outbox, signer, default_triggers }
     }
 
     pub async fn run(&self, event: Event) -> Result<(), AppError> {
@@ -37,17 +46,43 @@ impl HandleEvent {
         };
         self.metrics.add_transition(from.mode.as_str(), to.mode.as_str());
         tracing::warn!(from = from.mode.as_str(), to = to.mode.as_str(), trigger = to.trigger.as_deref().unwrap_or("-"), "Intrusion");
-        let place = to.trigger.as_deref().unwrap_or("a camera");
-        let text = match to.mode {
-            Mode::EntryDelay => format!("Someone came in ({place}). Disarm within {} s, or the alarm starts.", self.delays.entry_ms / 1000),
-            Mode::Alarm => format!("ALARM: {} ({place}).", event.kind.as_str()),
+        let place = match to.trigger.as_deref() {
+            Some(place) => Text::new(place, place, place),
+            None => Text::new("a camera", "una cámara", "камера"),
+        };
+        let seconds = self.delays.entry_ms / 1000;
+        let (severity, title, body) = match to.mode {
+            Mode::EntryDelay => (
+                Severity::Warning,
+                Text::new("Someone came in", "Alguien ha entrado", "Кто-то вошёл"),
+                Text::new(
+                    format!("{}. Disarm within {seconds} s, or the alarm starts.", place.en),
+                    format!("{}. Desactiva la vigilancia en {seconds} s o salta la alarma.", place.es),
+                    format!("{}. Снимите охрану за {seconds} с, иначе начнётся тревога.", place.ru),
+                ),
+            ),
+            Mode::Alarm => {
+                let what = what(event.kind);
+                (
+                    Severity::Critical,
+                    Text::new("Alarm", "Alarma", "Тревога"),
+                    Text::new(
+                        format!("{}: {}.", what.en, place.en),
+                        format!("{}: {}.", what.es, place.es),
+                        format!("{}: {}.", what.ru, place.ru),
+                    ),
+                )
+            }
             _ => return Ok(()),
         };
         if to.pause_until.is_some_and(|until| now < until) {
-            tracing::info!("Notifications are paused: {text}");
-        } else {
-            self.notifier.send(Notification { text, urgent: to.mode == Mode::Alarm });
+            tracing::info!("Notifications are paused: {}", body.en);
+            return Ok(());
         }
+        let mut notification = Notification::new(severity, title, body, now);
+        notification.incident = Some(arming::incident_key(to.since));
+        notification.actions = arming::intrusion_buttons(&self.signer, now);
+        self.outbox.post(notification);
         Ok(())
     }
 
@@ -83,5 +118,17 @@ impl HandleEvent {
         audit::create(&mut tx, &entry).await?;
         tx.commit().await?;
         Ok(Some((state, next)))
+    }
+}
+
+/// What a kind of event is, for the alert.
+fn what(kind: EventKind) -> Text {
+    match kind {
+        EventKind::Person => Text::new("A person", "Una persona", "Человек"),
+        EventKind::Motion => Text::new("Motion", "Movimiento", "Движение"),
+        EventKind::Sound => Text::new("A sound", "Un ruido", "Звук"),
+        EventKind::Contact => Text::new("A door or a window opened", "Se abrió una puerta o una ventana", "Открылась дверь или окно"),
+        EventKind::Offline => Text::new("A camera went quiet", "Una cámara dejó de responder", "Камера замолчала"),
+        EventKind::Online => Text::new("A camera came back", "Una cámara volvió", "Камера вернулась"),
     }
 }

@@ -88,12 +88,29 @@ zones = ["garage"]
 # The bot's token: TELEGRAM_BOT_TOKEN, never in the file. Each user takes an id or a username (5–32 letters,
 # digits, underscores, with or without @). The bot learns a username's ID at its first /start.
 # role: admin arms, disarms, and watches. viewer gets the alerts and watches.
+# language: en | es | ru, notify.language by default. min_severity: info | warning | critical, the least severe
+# alerts the user gets, info by default.
 [[telegram.users]]
 id = 123456789
+language = "ru"
 
 [[telegram.users]]
 username = "@partner_name"
 role = "viewer"
+min_severity = "warning"
+
+# Notifications on every channel. Each recipient gets them in their language, from min_severity up.
+[notify]
+language = "en"                              # en | es | ru: for every recipient that names none
+web_url = "https://sentinela.example.com"    # the web app: a channel without buttons links its actions here
+
+# A webhook: each notification is a POST of JSON to the URL. One block per webhook, no other change needed.
+[[notify.webhooks]]
+name = "home-assistant"                      # lower-case letters, digits, hyphens
+url = "https://ha.example.com/api/webhook/sentinela"
+token = "${HA_WEBHOOK_TOKEN:-}"              # optional: Authorization: Bearer …
+language = "es"
+min_severity = "warning"
 
 # Profiles: tables laid over the file. SENTINELA_PROFILE picks one, extends stacks one on another.
 # Tables merge key by key, lists replace.

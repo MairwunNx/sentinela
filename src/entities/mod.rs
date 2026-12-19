@@ -4,6 +4,7 @@ pub mod alarm_trigger;
 pub mod arming;
 pub mod audit;
 pub mod camera;
+pub mod delivery;
 pub mod event;
 pub mod incident;
 pub mod segment;

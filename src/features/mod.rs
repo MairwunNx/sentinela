@@ -1,9 +1,11 @@
 pub mod advance_mode;
 pub mod arm;
 pub mod check_config;
+pub mod deliver_notification;
 pub mod disarm;
 pub mod handle_event;
 pub mod health;
+pub mod keep_signing_key;
 pub mod pause_alerts;
 pub mod report_event;
 pub mod resume_guard;
