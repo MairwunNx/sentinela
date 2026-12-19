@@ -112,7 +112,7 @@ impl Container {
             advance_mode: Arc::new(AdvanceMode::new(db.clone(), delays.clone(), metrics.clone(), notifier.clone())),
             handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), notifier.clone(), default_triggers)),
             report_event: Arc::new(ReportEvent::new(local_inbox)),
-            resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone(), notifier)),
+            resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone())),
             stop_service: Arc::new(StopService::new(db, streams)),
             serve_metrics: Arc::new(ServeMetrics::new(metrics)),
             snapshot_database,
