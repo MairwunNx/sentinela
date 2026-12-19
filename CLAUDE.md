@@ -4,6 +4,8 @@ Sentinela is a home security service for ordinary RTSP cameras. While the home i
 
 CLAUDE.local.md sits next to this file outside git. It holds what must never reach this public repository: the owner's city and trip dates, home network addresses, Telegram IDs, and the paths to the infrastructure, the router, and the wiki checkouts. Read it too.
 
+Tracked files name these private places by placeholder: `<server>` for the server, `<infra>` for the infrastructure checkout (so `<infra>/secrets.toml`), `<router-notes>` for the router notes, `<wiki>` for the wiki checkout. “The home router” and “neighbouring services” stand for concrete hardware and services. CLAUDE.local.md maps each one to the real name or path.
+
 ## Talking to the owner
 
 - Reply in Russian, address the owner as «вы». Quotes «ёлочки», nested „лапки“, an em dash with spaces « — ».
