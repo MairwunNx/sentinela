@@ -4,9 +4,9 @@ title: Репозиторий на GitHub и CI
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T19:59:25Z'
+updated_date: '2026-12-19T20:02:42Z'
 field_updated_at:
-  content: '2026-12-19T19:59:25.242Z'
+  content: '2026-12-19T20:02:42.579Z'
 labels:
   - repo
   - ci
@@ -43,6 +43,5 @@ workflow_history:
 - [ ] #2 `ci.yml` на push, pull_request и workflow_dispatch: `cargo fmt --check`, `cargo clippy -D warnings`, сборка, `bun run check` и `bun run build` в `web/`
 - [ ] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
 - [ ] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
-- [ ] #5 Сквозной smoke в CI: compose с go2rtc и тестовой камерой (ffmpeg testsrc со звуком как RTSP), сервис ставится на охрану через API, появляются сегменты, детекция получает кадры, адаптер Telegram ходит в фальшивый API
-- [ ] #6 Проверка обновления: база от прошлого релиза открывается новой версией, миграции проходят, режим охраны сохраняется
+- [ ] #5 Лёгкий smoke в CI, не дольше 3 минут: образ стартует с go2rtc и тестовой камерой (ffmpeg testsrc со звуком), `/health` отвечает, после постановки на охрану появляется первый сегмент, база прошлого релиза открывается новой версией
 <!-- AC:END -->

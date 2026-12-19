@@ -4,9 +4,9 @@ title: Стек в инфраструктуре и сторож сторожа
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T19:59:25Z'
+updated_date: '2026-12-19T20:02:42Z'
 field_updated_at:
-  content: '2026-12-19T19:59:25.559Z'
+  content: '2026-12-19T20:02:42.882Z'
 labels:
   - infra
 milestone: m-0
@@ -46,5 +46,5 @@ workflow_history:
 - [ ] #4 Правило Grafana: sentinela не отвечает или Prometheus не видит её 2 минуты — алерт в Telegram, проверено остановкой контейнера
 - [ ] #5 Ночной бэкап SQLite в R2 (`sentinela-backups`) процедурой Komodo по образцу coinbeat, медиа не бэкапится
 - [ ] #6 Строка в таблице стеков README и CLAUDE.md инфраструктуры, карточка на странице ops
-- [ ] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры: его навык `update-deps` знает, как проверить стек после обновления (потоки живы, запись идёт, `/health` зелёный) и откатить
+- [ ] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры по своим правилам, отдельной проверки стека не нужно
 <!-- AC:END -->
