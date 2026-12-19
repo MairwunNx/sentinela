@@ -1,15 +1,15 @@
 ---
 id: TASK-4
 title: 'Камеры: подключение и замер потоков'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T22:53:07Z'
+updated_date: '2026-12-19T23:01:26Z'
 field_updated_at:
-  status: '2026-12-19T20:09:58.781Z'
+  status: '2026-12-19T23:01:26.867Z'
   assignee: '2026-12-19T20:09:58.781Z'
-  content: '2026-12-19T22:53:07.347Z'
+  content: '2026-12-19T23:01:26.868Z'
 labels:
   - hardware
 milestone: m-0
@@ -39,6 +39,9 @@ workflow_history:
     checked: {ac: [3, 5]}
   - at: '2026-12-19T22:53:07Z'
     checked: {ac: [1, 4]}
+  - at: '2026-12-19T23:01:26Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -56,7 +59,6 @@ workflow_history:
 - [x] #3 `ffprobe` по `stream1` и `stream2` каждой камеры: кодек, профиль, разрешение, кадры/с, интервал ключевых кадров, звук (ожидается PCMA 8 кГц)
 - [x] #4 Средний битрейт каждого потока за 5 минут при движении и в покое, итог в ГБ в час — в doc-2
 - [x] #5 Проверено, сколько одновременных RTSP-сессий держит камера, ONVIF на 2020 отвечает
-- [ ] #6 Image Flip включён у камер, висящих вверх ногами (когда их повесят)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -148,6 +150,8 @@ ONVIF на 2020 с WS-Security digest: GetDeviceInformation — tp-link, Tapo C2
 doc-2 «Хранение» переведено на S3 (decision-19): 30 ГБ в бакете — около 4,7 суток субпотока обеих камер. decision-4 и decision-6 обновлены по замеру.
 
 Осталось #6: Image Flip, когда камеры повесят.
+
+2026-12-20: критерий Image Flip перенесён в TASK-17 (сквозная проверка перед отъездом): он ждёт, пока камеры повесят, и не должен держать открытой задачу замеров.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -162,6 +166,12 @@ Q1, обновление 2026-12-19: владелец сам задал Camera A
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Камеры в сети с постоянными IP, Camera Account и совместимость со сторонними сервисами работают. Замеры: основной поток H.264 High 2304×1296, 15 кадров/с, ключевой кадр каждые 2 с, ~1,2 Мбит/с с движением и без; субпоток 1280×720, 0,2–0,3 Мбит/с; звук PCMA 8 кГц. Камера держит до 2 сессий основного потока и до 4 всего. ONVIF на 2020 отвечает, поворот работает. Цифры — в doc-2, бюджет пересчитан под S3 (decision-19). Image Flip перенесён в TASK-17.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
