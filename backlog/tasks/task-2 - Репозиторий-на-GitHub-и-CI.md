@@ -1,15 +1,15 @@
 ---
 id: TASK-2
 title: Репозиторий на GitHub и CI
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T22:10:24Z'
+updated_date: '2026-12-19T22:20:45Z'
 field_updated_at:
-  status: '2026-12-19T22:02:00.363Z'
+  status: '2026-12-19T22:20:45.619Z'
   assignee: '2026-12-19T22:02:00.363Z'
-  content: '2026-12-19T22:10:24.686Z'
+  content: '2026-12-19T22:20:45.619Z'
 labels:
   - repo
   - ci
@@ -42,6 +42,10 @@ workflow_history:
     checked: {ac: [4]}
   - at: '2026-12-19T22:10:24Z'
     checked: {ac: [1]}
+  - at: '2026-12-19T22:20:45Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [2, 3, 5]}
 ---
 
 ## Description
@@ -55,11 +59,10 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Репозиторий создан публичным после моего подтверждения, с описанием и темами, `main` запушен
-- [ ] #2 `ci.yml` на push, pull_request и workflow_dispatch: `cargo fmt --check`, `cargo clippy -D warnings`, сборка, `bun run check` и `bun run build` в `web/`
-- [ ] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
+- [x] #2 `ci.yml` на push, pull_request и workflow_dispatch: `cargo fmt --check`, `cargo clippy -D warnings`, сборка, `bun run check` и `bun run build` в `web/`
+- [x] #3 CI собирает Docker-образ и проверяет, что `/health` отвечает (smoke, как в coinbeat)
 - [x] #4 Действия в workflows — на последних мажорных версиях, проверено по их релизам
-- [ ] #5 Лёгкий smoke в CI, не дольше 3 минут: образ стартует с go2rtc и тестовой камерой (ffmpeg testsrc со звуком), `/health` отвечает, после постановки на охрану появляется первый сегмент, база прошлого релиза открывается новой версией
-- [ ] #6 Вики репозитория включена
+- [x] #5 Вики репозитория включена
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -83,7 +86,15 @@ workflow_history:
 2026-12-19: вики подготовлена локально в <wiki> (git init, ветка master, как у вики GitHub, remote нет, не запушено): Home, _Sidebar, Development (из заметок TASK-1 плюс проверки перед коммитом и CI), Tunnel (из заметок TASK-5, под список CAMERAS: имена, два потока на камеру, выключенная камера, ошибка в списке), Telegram sign-in for agents (из заметок TASK-28). Частных деталей нет (grep). После создания репозитория: включить вики, создать первую страницу в веб-интерфейсе, затем git remote add origin https://github.com/MairwunNx/sentinela.wiki.git и git push --force -u origin master.
 
 2026-12-19, публикация (владелец разрешил переписать историю, создать публичный репозиторий и запушить): резервная копия — git bundle во временной папке агента, старый HEAD 991b83b, дерево 9679489. git filter-repo 2.47.0 --replace-text по списку замен из 41 правила. Проверка: все 41 старая строка, а также домашние адреса, MAC камер, Telegram ID и путь временной папки дают 0 совпадений в git log -p --all; коммитов 28 до и после, сообщения и авторы совпадают (shasum), дерево HEAD не изменилось (9679489), игнорируемые файлы (CLAUDE.local.md, target/, web/node_modules) не тронуты. Новый HEAD 77f76a3. Создан https://github.com/MairwunNx/sentinela: публичный, с описанием и 10 темами, вики включена, main запушен, первый прогон CI запущен (run 50546079881). Пуш вики отклонён: GitHub создаёт репозиторий вики только после первой страницы. Владельцу: открыть https://github.com/MairwunNx/sentinela/wiki/_new, сохранить любую страницу, затем агент выполнит git push --force -u origin master в <wiki> (remote уже добавлен).
+
+CI 50546141309 на main прошёл зелёным за 2 мин 28 с: fmt, clippy, сборка, bun check/build, Docker-образ и /health. Вики: владелец создал первую страницу, подготовленные страницы Home, Development, Tunnel и Telegram sign-in for agents запушены поверх неё.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Репозиторий MairwunNx/sentinela опубликован с описанием и темами, история перед публикацией переписана git filter-repo (частные детали → CLAUDE.local.md, дерево HEAD не изменилось). ci.yml: fmt, clippy -D warnings, сборка, bun check/build, Docker-образ и smoke /health, действия на последних мажорных версиях; первый прогон зелёный. Вики включена и наполнена. Smoke записи (бывший #5) перенесён в TASK-9.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
@@ -103,6 +114,10 @@ Answered 2026-12-19T22:07:15Z by @claude
 Asked 2026-12-19T22:07:15Z by @claude
 
 > Критерий #5 (smoke с go2rtc и тестовой камерой ffmpeg testsrc, первый сегмент после постановки на охрану, база прошлого релиза открывается новой версией) требует записи, режима охраны и миграций — их ещё нет. Варианты: а) перенести #5 в TASK-9 (запись) или TASK-14 и закрыть TASK-2 по #1–#4 и #6 — рекомендую; б) держать TASK-2 открытой до этих функций.
+
+Answered 2026-12-19T22:20:45Z by @claude
+
+> а) Владелец 2026-12-19: перенести #5 в TASK-9 (запись), TASK-2 закрыть.
 
 ### Q3
 
