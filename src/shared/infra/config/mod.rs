@@ -450,10 +450,17 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
         *secret = secret.take().filter(|secret| !secret.expose().is_empty());
     }
     config.camera_account.user = config.camera_account.user.take().filter(|user| !user.is_empty());
-    let link = &mut config.link;
-    if !(link.go2rtc_url.starts_with("http://") || link.go2rtc_url.starts_with("https://")) {
-        return Err("link.go2rtc_url: must start with http:// or https://".into());
+    let go2rtc = &mut config.go2rtc;
+    go2rtc.url = go2rtc.url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
+    if let Some(url) = &go2rtc.url
+        && !(url.starts_with("http://") || url.starts_with("https://"))
+    {
+        return Err("go2rtc.url: must start with http:// or https://".into());
     }
+    if go2rtc.url.is_none() && config.cameras.iter().any(|camera| camera.enabled) {
+        warnings.push("go2rtc.url: empty, so no stream is pulled while the home is guarded and only the cameras' ports are checked".into());
+    }
+    let link = &mut config.link;
     link.router = link.router.take().map(|router| router.trim().to_owned()).filter(|router| !router.is_empty());
     if let Some(router) = &link.router
         && router.parse::<std::net::Ipv4Addr>().is_err()

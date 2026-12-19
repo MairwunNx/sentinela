@@ -23,6 +23,21 @@ pub trait StreamControl: Send + Sync {
     fn sync(&self) -> BoxFuture<'_, Result<Vec<Traffic>, String>>;
 }
 
+/// Without go2rtc: nothing to open, and no packets to count.
+pub struct NoStreams;
+
+impl StreamControl for NoStreams {
+    fn start(&self) {
+        tracing::info!("Streams start: no go2rtc.url, so nothing is pulled");
+    }
+
+    fn stop(&self, _for_restart: bool) {}
+
+    fn sync(&self) -> BoxFuture<'_, Result<Vec<Traffic>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+}
+
 /// The streams kept open through go2rtc's preloads.
 pub struct Go2rtcStreams {
     inner: Arc<Inner>,

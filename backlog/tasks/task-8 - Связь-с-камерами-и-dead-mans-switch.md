@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:48:41Z'
+updated_date: '2026-12-19T23:50:49Z'
 field_updated_at:
   status: '2026-12-19T23:31:31.368Z'
   assignee: '2026-12-19T23:31:31.368Z'
-  content: '2026-12-19T23:48:41.363Z'
+  content: '2026-12-19T23:50:49.259Z'
 labels:
   - core
   - network
@@ -124,6 +124,8 @@ workflow_history:
 - Настоящий go2rtc сервера только на чтение (SSH-туннель к API, режим DISARMED, preload пуст — запросов на запись не было): `/api/preload` и `/api/streams` разобраны без ошибок, после — `{}` в preload.
 
 Не проверено вживую: PUT и DELETE preload в настоящем go2rtc (запуск go2rtc на Маке заблокирован автопроверкой, писать в go2rtc сервера без согласия нельзя), TCP 554 и ping через сам туннель (sentinela ещё не в стеке, ACL роутера не пускает ICMP).
+
+Адрес go2rtc взят из `[go2rtc] url` (та же структура и проверка, что в TASK-15), а не из своего `link.go2rtc_url`: при слиянии веток одна настройка. Без него потоки не открываются, проверяются только порты камер (предупреждение при старте). Проверено повторно на моке: arm — 5 PUT, disarm — 5 DELETE.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

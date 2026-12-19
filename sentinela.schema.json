@@ -273,7 +273,7 @@
     },
     "Link": {
       "additionalProperties": false,
-      "description": "The link to your home: the cameras' streams through go2rtc, their RTSP port, and the router at the far end of\nthe tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera\nand the router at once means no link or no power at home.",
+      "description": "The link to your home: the cameras' streams through go2rtc (`[go2rtc]`), their RTSP port, and the router at the\nfar end of the tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera\nand the router at once means no link or no power at home.",
       "properties": {
         "check_seconds": {
           "default": 10,
@@ -282,11 +282,6 @@
           "maximum": 300,
           "minimum": 2,
           "type": "integer"
-        },
-        "go2rtc_url": {
-          "default": "http://127.0.0.1:1984",
-          "description": "go2rtc's API, which opens the streams while the home is guarded and closes them when it isn't. Each\ncamera's streams are `<name>` and `<name>-sub` there.",
-          "type": "string"
         },
         "heartbeat_seconds": {
           "default": 60,
@@ -741,7 +736,6 @@
       "$ref": "#/$defs/Link",
       "default": {
         "check_seconds": 10,
-        "go2rtc_url": "http://127.0.0.1:1984",
         "heartbeat_seconds": 60,
         "heartbeat_url": null,
         "lost_seconds": 30,

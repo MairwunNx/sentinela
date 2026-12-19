@@ -50,7 +50,7 @@ use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
 use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
 use crate::shared::infra::sources::local;
-use crate::shared::infra::streams::{Go2rtcStreams, StreamControl};
+use crate::shared::infra::streams::{Go2rtcStreams, NoStreams, StreamControl};
 use crate::shared::infra::telegram_login::TelegramOidc;
 use crate::shared::lib::rate_limit::RateLimit;
 use crate::shared::lib::sign::Signer;
@@ -143,7 +143,10 @@ impl Container {
             .collect();
         let link = &config.link;
         let stream_names = watched.iter().flat_map(|camera| camera.streams.clone()).collect();
-        let streams: Arc<dyn StreamControl> = Arc::new(Go2rtcStreams::new(Go2rtc::new(&link.go2rtc_url), stream_names));
+        let streams: Arc<dyn StreamControl> = match &config.go2rtc.url {
+            Some(url) => Arc::new(Go2rtcStreams::new(Go2rtc::new(url), stream_names)),
+            None => Arc::new(NoStreams),
+        };
         let router: Option<IpAddr> =
             link.router.as_deref().map(|router| router.parse().expect("the config's check takes only an IP address"));
         let board = Arc::new(LinkBoard::new(watched.iter().map(|camera| camera.name.clone()).collect(), router.is_some()));
@@ -295,6 +298,7 @@ impl Container {
                 Arc::new(CheckLink::new(
                     db.clone(),
                     watched,
+                    config.go2rtc.url.is_some(),
                     router,
                     Duration::from_secs(link.lost_seconds.into()),
                     streams.clone(),

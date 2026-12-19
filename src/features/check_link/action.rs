@@ -25,6 +25,8 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 pub struct CheckLink {
     db: Db,
     cameras: Vec<Camera>,
+    /// Whether go2rtc pulls the streams, so their frames are due while guarded.
+    frames: bool,
     router: Option<IpAddr>,
     lost_ms: i64,
     streams: Arc<dyn StreamControl>,
@@ -38,6 +40,7 @@ impl CheckLink {
     pub fn new(
         db: Db,
         cameras: Vec<Camera>,
+        frames: bool,
         router: Option<IpAddr>,
         lost: Duration,
         streams: Arc<dyn StreamControl>,
@@ -45,7 +48,7 @@ impl CheckLink {
         bus: EventSender,
         metrics: Arc<Metrics>,
     ) -> Self {
-        Self { db, cameras, router, lost_ms: lost.as_millis() as i64, streams, board, bus, metrics }
+        Self { db, cameras, frames, router, lost_ms: lost.as_millis() as i64, streams, board, bus, metrics }
     }
 
     pub async fn run(&self) -> Result<(), AppError> {
@@ -111,7 +114,7 @@ impl CheckLink {
 
     /// Writes what the checks saw into the state: new packets move a camera's last frame and sound.
     fn observe(&self, state: &mut LinkState, guarding: bool, traffic: &[Traffic], ports: &[bool], router: Option<bool>, now: i64) {
-        state.streams_since = match (guarding, state.streams_since) {
+        state.streams_since = match (guarding && self.frames, state.streams_since) {
             (false, _) => None,
             (true, Some(since)) => Some(since),
             (true, None) => Some(now),

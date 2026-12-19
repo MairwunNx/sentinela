@@ -206,15 +206,12 @@ impl Default for Recording {
     }
 }
 
-/// The link to your home: the cameras' streams through go2rtc, their RTSP port, and the router at the far end of
-/// the tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera
+/// The link to your home: the cameras' streams through go2rtc (`[go2rtc]`), their RTSP port, and the router at the
+/// far end of the tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera
 /// and the router at once means no link or no power at home.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Link {
-    /// go2rtc's API, which opens the streams while the home is guarded and closes them when it isn't. Each
-    /// camera's streams are `<name>` and `<name>-sub` there.
-    pub go2rtc_url: String,
     /// Seconds between checks of every camera and the router.
     #[schemars(range(min = 2, max = 300))]
     pub check_seconds: u32,
@@ -234,14 +231,7 @@ pub struct Link {
 
 impl Default for Link {
     fn default() -> Self {
-        Self {
-            go2rtc_url: "http://127.0.0.1:1984".into(),
-            check_seconds: 10,
-            lost_seconds: 30,
-            router: None,
-            heartbeat_url: None,
-            heartbeat_seconds: 60,
-        }
+        Self { check_seconds: 10, lost_seconds: 30, router: None, heartbeat_url: None, heartbeat_seconds: 60 }
     }
 }
 
