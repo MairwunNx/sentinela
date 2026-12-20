@@ -1,12 +1,15 @@
 ---
 id: TASK-11
 title: Детекция движения и звука, калибровка
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:21:11Z'
+updated_date: '2026-12-20T00:30:42Z'
 field_updated_at:
-  content: '2026-12-20T00:21:11.548Z'
+  content: '2026-12-20T00:30:42.228Z'
+  status: '2026-12-20T00:30:42.228Z'
+  assignee: '2026-12-20T00:30:42.228Z'
 labels:
   - detection
 milestone: m-0
@@ -22,6 +25,9 @@ ordinal: 4100
 workflow_history:
   - at: '2026-12-19T19:44:41Z'
     status: To Do
+  - at: '2026-12-20T00:30:42Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -42,6 +48,20 @@ workflow_history:
 - [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
 - [ ] #7 API калибровки для веба: чтение и изменение порогов, менять может только admin (перенесено из TASK-15 #3)
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Общий файл src/shared/infra/scene.rs (контракт с TASK-30, байт в байт) и pub mod scene.
+2. Порт shared/infra/media.rs: ffmpeg читает рестрим go2rtc (RTSP :8554, <камера>-sub) — серые кадры 5 в секунду и звук A-law 8 кГц; процессы убиваются при остановке.
+3. shared/lib: чистая математика — фон и разница кадров с компенсацией яркости, маски и зоны прямоугольниками; декодер A-law, RMS в dBFS окнами по 100 мс, перцентили.
+4. Конфиг [detection] (fps, размер кадра, пороги, площадь, кадры подряд, доля смены света, время успокоения, пауза между событиями, минуты калибровки, порог звука по умолчанию) и у камеры mask и areas; схема и пример.
+5. Сущности sound_threshold (порог по камере) и calibration (замеры фона) со своими миграциями и DAL.
+6. Фичи detect_motion и detect_sound: действие на камеру и job, который включает их только в охране (ARMING, ARMED и дальше, не в DISARMED), сбрасывает фон по SceneChanges и после скачка света.
+7. Фичи calibrate_sound (слушает N минут, перцентили, предложенный порог, уведомление), show_calibration и set_sound_threshold (только admin): /api/calibration, /local/calibration; команда /calibrate в Telegram.
+8. Проверка вживую: локальный go2rtc 1.11.0 на две камеры, события Motion и Sound в /local и в базе, синтетика света в ffmpeg, окно записи; замер CPU на две камеры в doc-2.
+9. Вики (Configuration, Guard), CHANGELOG, faa-review, fmt, clippy.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

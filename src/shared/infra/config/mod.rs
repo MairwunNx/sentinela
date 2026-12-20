@@ -506,7 +506,7 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     Ok(config)
 }
 
-/// The web app's address, the header with the visitor's address, go2rtc, and what the sign-in needs.
+/// The web app's address, the header with the visitor's address, and what the sign-in needs.
 fn validate_web(config: &mut Config, warnings: &mut Vec<String>) -> Result<(), String> {
     let web = &mut config.web;
     web.public_url = web.public_url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
@@ -525,13 +525,6 @@ fn validate_web(config: &mut Config, warnings: &mut Vec<String>) -> Result<(), S
         && !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     {
         return Err(format!("web.client_ip_header: {name:?} isn't a header's name"));
-    }
-    let go2rtc = &mut config.go2rtc;
-    go2rtc.url = go2rtc.url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
-    if let Some(url) = &go2rtc.url
-        && !(url.starts_with("http://") || url.starts_with("https://"))
-    {
-        return Err("go2rtc.url: must start with http:// or https://".into());
     }
     let telegram = &config.telegram;
     if let Some(token) = &telegram.bot_token
