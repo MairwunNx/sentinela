@@ -35,4 +35,5 @@ Each release takes its notes from its section here.
 - 🌐 **The language on the keyboard.** The keys under the chat now hold “🌐 Language” next to “❓ Help”.
 - 📺 **/live tells how to get an address.** Without `web.public_url`, `/live` lists the three steps that give the web app its address, with a link to the wiki.
 - 🧠 **Room for two cameras at once.** `deploy/compose.yaml` gives Sentinela 768 MB: with people walking past both cameras, the model and its FFmpegs took up to 467 MB, too close to the old 512.
+- ⚡ **A person within a second of motion.** While the home is guarded, the person detector keeps each camera's colour substream open and remembers its last frames, so motion hands them to the model at once: on my cameras the `person` event now comes 0.1–0.7 seconds after the motion instead of 3–5. Each camera holds an FFmpeg of about 50 MB while guarded.
 - 🔁 **A reminder says what it is.** Each repeat of an unacknowledged alarm says that “👌 Got it” stops the reminders, the tenth says it is the last, and none carries the arrows of the picture it lacks.

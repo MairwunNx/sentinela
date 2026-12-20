@@ -41,10 +41,11 @@ pub struct PeopleSettings {
     pub repeat_ms: i64,
 }
 
-/// Looks for people while the home is guarded, only where the motion detector sees motion: it reads the camera's
-/// substream in colour a few frames a second and asks the detector. When enough of the last frames show a person, it
-/// sends a `Person` event with the zone under the person's feet and a still with frames around everyone it found.
-/// It stops looking a few seconds after the motion ends, so a quiet home costs no model runs.
+/// Looks for people while the home is guarded, only where the motion detector sees motion. It keeps each camera's
+/// substream open in colour a few frames a second while guarded, and on motion asks the detector about the last
+/// frames and then each new one. When enough of the last frames show a person, it sends a `Person` event with the
+/// zone under the person's feet and a still with frames around everyone it found. It stops looking a few seconds
+/// after the motion ends, so a quiet home costs no model runs.
 pub struct DetectPeople {
     db: Db,
     cameras: Vec<Camera>,
@@ -74,10 +75,12 @@ impl DetectPeople {
         Self { db, cameras, media, detector, activity, snapshots, bus, settings, last_event: Arc::default() }
     }
 
-    /// Looks at a camera while it moves and the home is guarded, until `stop`.
+    /// While the home is guarded, keeps each camera's colour substream open and looks at a camera while it moves,
+    /// until `stop`. A stream that is already open spares FFmpeg's start and the wait for a key frame at each motion,
+    /// and the frames from just before the motion reach the model first.
     pub async fn run(&self, mut stop: watch::Receiver<bool>) {
         let mut moved = self.activity.subscribe();
-        let mut looks: HashMap<String, Look> = HashMap::new();
+        let mut watched: HashMap<String, Watched> = HashMap::new();
         let mut guarded = false;
         let mut interval = tokio::time::interval(MODE_CHECK);
         loop {
@@ -90,47 +93,55 @@ impl DetectPeople {
                             continue;
                         }
                     };
-                    if !guarded {
-                        for (_, look) in looks.drain() {
-                            look.task.abort();
+                    if guarded {
+                        self.open(&mut watched);
+                    } else if !watched.is_empty() {
+                        tracing::info!("Not guarded: the person detector closes its streams");
+                        for (_, camera) in watched.drain() {
+                            camera.task.abort();
                         }
                     }
-                    looks.retain(|_, look| !look.task.is_finished());
                 }
                 camera = moved.recv() => match camera {
-                    Ok(camera) if guarded => self.look(&mut looks, &camera),
+                    Ok(camera) if guarded => self.look(&mut watched, &camera),
                     Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                     Err(broadcast::error::RecvError::Closed) => break,
                 },
                 _ = stop.changed() => break,
             }
         }
-        for (_, look) in looks.drain() {
-            look.task.abort();
+        for (_, camera) in watched.drain() {
+            camera.task.abort();
         }
     }
 
-    /// Starts looking at the camera, or looks longer if it already does.
-    fn look(&self, looks: &mut HashMap<String, Look>, name: &str) {
-        let until = now_ms() + self.settings.watch_ms;
-        if let Some(look) = looks.get(name).filter(|look| !look.task.is_finished()) {
-            look.until.send_replace(until);
-            return;
+    /// Opens the stream of each camera that has none open, the first time or after its stream ended.
+    fn open(&self, watched: &mut HashMap<String, Watched>) {
+        for camera in &self.cameras {
+            if watched.get(&camera.name).is_some_and(|watching| !watching.task.is_finished()) {
+                continue;
+            }
+            let (until_sender, until) = watch::channel(0);
+            let task = tokio::spawn(watch_camera(
+                camera.clone(),
+                self.media.clone(),
+                self.detector.clone(),
+                self.snapshots.clone(),
+                self.bus.clone(),
+                self.settings.clone(),
+                until,
+                self.last_event.clone(),
+            ));
+            watched.insert(camera.name.clone(), Watched { task, until: until_sender });
         }
-        let Some(camera) = self.cameras.iter().find(|camera| camera.name == name) else { return };
-        tracing::info!(camera = name, "Motion: the person detector looks");
-        let (until_sender, until) = watch::channel(until);
-        let task = tokio::spawn(look_at(
-            camera.clone(),
-            self.media.clone(),
-            self.detector.clone(),
-            self.snapshots.clone(),
-            self.bus.clone(),
-            self.settings.clone(),
-            until,
-            self.last_event.clone(),
-        ));
-        looks.insert(name.to_owned(), Look { task, until: until_sender });
+    }
+
+    /// Looks at the camera until `watch_ms` after this motion.
+    fn look(&self, watched: &mut HashMap<String, Watched>, name: &str) {
+        self.open(watched);
+        if let Some(watching) = watched.get(name) {
+            watching.until.send_replace(now_ms() + self.settings.watch_ms);
+        }
     }
 
     /// Detection runs in every guarded mode: from the exit delay through the alarm.
@@ -142,10 +153,18 @@ impl DetectPeople {
     }
 }
 
-/// One camera's look and how long it lasts.
-struct Look {
+/// One camera's open stream, and until when it looks.
+struct Watched {
     task: JoinHandle<()>,
     until: watch::Sender<i64>,
+}
+
+/// One look, from the motion until it rests: what the last frames showed, and how long the model took.
+#[derive(Default)]
+struct Look {
+    recent: VecDeque<bool>,
+    runs: u32,
+    busy: Duration,
 }
 
 /// The point under a person's feet: the middle of the frame's bottom edge.
@@ -153,9 +172,10 @@ fn feet(rect: &Rect) -> (f64, f64) {
     ((rect[0] + rect[2]) / 2.0, rect[3])
 }
 
-/// Reads the camera's frames and asks the detector, until `until` passes or the stream ends.
+/// Reads the camera's colour frames while the home is guarded, until the stream ends. It keeps the last `window` of
+/// them, and while `until` is ahead it asks the detector: first about the kept frames, then about each new one.
 #[allow(clippy::too_many_arguments)]
-async fn look_at(
+async fn watch_camera(
     camera: Camera,
     media: Arc<Media>,
     detector: Arc<dyn Detector>,
@@ -173,89 +193,119 @@ async fn look_at(
             return;
         }
     };
-    let mut recent: VecDeque<bool> = VecDeque::with_capacity(settings.window);
-    let mut runs = 0u32;
-    let mut busy = Duration::ZERO;
+    tracing::info!(camera = camera.name, "The person detector's stream is open");
+    let mut kept: VecDeque<RgbPicture> = VecDeque::with_capacity(settings.window);
+    let mut look: Option<Look> = None;
     loop {
-        if now_ms() > *until.borrow() {
-            let mean = busy.as_millis() / u128::from(runs.max(1));
-            tracing::info!(camera = camera.name, frames = runs, mean_ms = mean as u64, "No motion: the person detector rests");
-            return;
-        }
         let Some(picture) = pictures.next().await else {
-            tracing::warn!(camera = camera.name, "The substream ended: the person detector stops");
+            tracing::warn!(camera = camera.name, "The substream ended: the person detector opens it again");
             return;
         };
-        let started = Instant::now();
-        let asked = detector.clone();
-        let min_confidence = settings.min_confidence;
-        let Ok((picture, found)) = tokio::task::spawn_blocking(move || {
-            let found = asked.detect(&picture, min_confidence);
-            (picture, found)
-        })
-        .await
-        else {
-            return;
-        };
-        busy += started.elapsed();
-        runs += 1;
-        let found = match found {
-            Ok(found) => found,
-            Err(error) => {
-                tracing::error!(camera = camera.name, "The person detector failed: {error}");
-                return;
+        if now_ms() > *until.borrow() {
+            if let Some(rested) = look.take() {
+                let mean = rested.busy.as_millis() / u128::from(rested.runs.max(1));
+                tracing::info!(camera = camera.name, frames = rested.runs, mean_ms = mean as u64, "No motion: the person detector rests");
             }
-        };
-        let people: Vec<Found> =
-            found.into_iter().filter(|found| found.label == settings.label && !camera.masked(feet(&found.rect))).collect();
-        tracing::debug!(camera = camera.name, people = people.len(), ms = started.elapsed().as_millis() as u64, "Frame");
-        if recent.len() == settings.window {
-            recent.pop_front();
-        }
-        recent.push_back(!people.is_empty());
-        let seen = recent.iter().filter(|&&seen| seen).count();
-        if people.is_empty() || seen < settings.hits {
+            if kept.len() == settings.window.max(1) {
+                kept.pop_front();
+            }
+            kept.push_back(picture);
             continue;
         }
-        let now = now_ms();
-        {
-            let mut last = last_event.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if last.get(&camera.name).is_some_and(|&at| now - at < settings.repeat_ms) {
-                continue;
+        let look = look.get_or_insert_with(|| {
+            tracing::info!(camera = camera.name, earlier = kept.len(), "Motion: the person detector looks");
+            Look::default()
+        });
+        let mut frames: Vec<RgbPicture> = kept.drain(..).collect();
+        frames.push(picture);
+        for picture in frames {
+            if !ask(&camera, &detector, &snapshots, &bus, &settings, &last_event, look, picture).await {
+                return;
             }
-            last.insert(camera.name.clone(), now);
-        }
-        let best = people.iter().max_by(|a, b| a.confidence.total_cmp(&b.confidence)).expect("people is not empty").clone();
-        let still = still(picture, &people).await;
-        let picture = match still {
-            Ok(jpeg) => match snapshots.save(&camera.name, now, &jpeg).await {
-                Ok(path) => Some(path),
-                Err(error) => {
-                    tracing::error!(camera = camera.name, "{error}");
-                    None
-                }
-            },
-            Err(error) => {
-                tracing::error!(camera = camera.name, "Can't encode the still: {error}");
-                None
-            }
-        };
-        let count = if people.len() == 1 { "A person".to_owned() } else { format!("{} people", people.len()) };
-        let event = Event {
-            source: "people".into(),
-            camera: Some(camera.name.clone()),
-            zone: camera.zone_at(feet(&best.rect)),
-            kind: EventKind::Person,
-            confidence: best.confidence,
-            at: now,
-            severity: Severity::Info,
-            detail: Some(format!("{count}, {:.0} % sure, in {seen} of the last {} frames", best.confidence * 100.0, recent.len())),
-            picture,
-        };
-        if bus.send(event).await.is_err() {
-            return;
         }
     }
+}
+
+/// Asks the detector about one frame and sends a `Person` event when enough of the last frames show someone. False
+/// when the detector fails or the bus is gone: the stream closes then, and opens again at the next check.
+#[allow(clippy::too_many_arguments)]
+async fn ask(
+    camera: &Camera,
+    detector: &Arc<dyn Detector>,
+    snapshots: &Snapshots,
+    bus: &EventSender,
+    settings: &PeopleSettings,
+    last_event: &Mutex<HashMap<String, i64>>,
+    look: &mut Look,
+    picture: RgbPicture,
+) -> bool {
+    let started = Instant::now();
+    let asked = detector.clone();
+    let min_confidence = settings.min_confidence;
+    let Ok((picture, found)) = tokio::task::spawn_blocking(move || {
+        let found = asked.detect(&picture, min_confidence);
+        (picture, found)
+    })
+    .await
+    else {
+        return false;
+    };
+    look.busy += started.elapsed();
+    look.runs += 1;
+    let found = match found {
+        Ok(found) => found,
+        Err(error) => {
+            tracing::error!(camera = camera.name, "The person detector failed: {error}");
+            return false;
+        }
+    };
+    let people: Vec<Found> = found.into_iter().filter(|found| found.label == settings.label && !camera.masked(feet(&found.rect))).collect();
+    tracing::debug!(camera = camera.name, people = people.len(), ms = started.elapsed().as_millis() as u64, "Frame");
+    let recent = &mut look.recent;
+    if recent.len() == settings.window {
+        recent.pop_front();
+    }
+    recent.push_back(!people.is_empty());
+    let seen = recent.iter().filter(|&&seen| seen).count();
+    if people.is_empty() || seen < settings.hits {
+        return true;
+    }
+    let now = now_ms();
+    {
+        let mut last = last_event.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if last.get(&camera.name).is_some_and(|&at| now - at < settings.repeat_ms) {
+            return true;
+        }
+        last.insert(camera.name.clone(), now);
+    }
+    let best = people.iter().max_by(|a, b| a.confidence.total_cmp(&b.confidence)).expect("people is not empty").clone();
+    let still = still(picture, &people).await;
+    let picture = match still {
+        Ok(jpeg) => match snapshots.save(&camera.name, now, &jpeg).await {
+            Ok(path) => Some(path),
+            Err(error) => {
+                tracing::error!(camera = camera.name, "{error}");
+                None
+            }
+        },
+        Err(error) => {
+            tracing::error!(camera = camera.name, "Can't encode the still: {error}");
+            None
+        }
+    };
+    let count = if people.len() == 1 { "A person".to_owned() } else { format!("{} people", people.len()) };
+    let event = Event {
+        source: "people".into(),
+        camera: Some(camera.name.clone()),
+        zone: camera.zone_at(feet(&best.rect)),
+        kind: EventKind::Person,
+        confidence: best.confidence,
+        at: now,
+        severity: Severity::Info,
+        detail: Some(format!("{count}, {:.0} % sure, in {seen} of the last {} frames", best.confidence * 100.0, recent.len())),
+        picture,
+    };
+    bus.send(event).await.is_ok()
 }
 
 /// The frame as a JPEG with a frame around each person.
