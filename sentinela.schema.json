@@ -646,6 +646,11 @@
           "description": "The model in ONNX: a DETR-family detector, such as D-FINE, with the input `pixel_values` and the outputs\n`logits` and `pred_boxes`. The image carries D-FINE-N trained on COCO.",
           "type": "string"
         },
+        "parallel": {
+          "default": true,
+          "description": "A model for each camera, so cameras that move at once are looked at at once, each on a core of its own, for\nabout 100 MB a camera. Off, one model serves every camera on one core, and they take turns.",
+          "type": "boolean"
+        },
         "watch_seconds": {
           "default": 10,
           "description": "Seconds it keeps looking after the last motion.",
@@ -1100,6 +1105,7 @@
         "label": "person",
         "labels": "/usr/local/share/sentinela/coco-labels.txt",
         "model": "/usr/local/share/sentinela/dfine-n-coco.onnx",
+        "parallel": true,
         "watch_seconds": 10,
         "width": 1280,
         "window": 4

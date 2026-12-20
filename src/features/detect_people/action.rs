@@ -50,7 +50,8 @@ pub struct DetectPeople {
     db: Db,
     cameras: Vec<Camera>,
     media: Arc<Media>,
-    detector: Arc<dyn Detector>,
+    /// Each camera's detector: its own, or one that all cameras share and take turns at.
+    detectors: HashMap<String, Arc<dyn Detector>>,
     activity: Activity,
     snapshots: Arc<Snapshots>,
     bus: EventSender,
@@ -65,14 +66,17 @@ impl DetectPeople {
         db: Db,
         cameras: Vec<Camera>,
         media: Arc<Media>,
-        detector: Arc<dyn Detector>,
+        detectors: HashMap<String, Arc<dyn Detector>>,
         activity: Activity,
         snapshots: Arc<Snapshots>,
         bus: EventSender,
         settings: PeopleSettings,
     ) -> Self {
-        let cameras = cameras.into_iter().filter(|camera| camera.enabled && camera.substream().is_some()).collect();
-        Self { db, cameras, media, detector, activity, snapshots, bus, settings, last_event: Arc::default() }
+        let cameras = cameras
+            .into_iter()
+            .filter(|camera| camera.enabled && camera.substream().is_some() && detectors.contains_key(&camera.name))
+            .collect();
+        Self { db, cameras, media, detectors, activity, snapshots, bus, settings, last_event: Arc::default() }
     }
 
     /// While the home is guarded, keeps each camera's colour substream open and looks at a camera while it moves,
@@ -125,7 +129,7 @@ impl DetectPeople {
             let task = tokio::spawn(watch_camera(
                 camera.clone(),
                 self.media.clone(),
-                self.detector.clone(),
+                self.detectors[&camera.name].clone(),
                 self.snapshots.clone(),
                 self.bus.clone(),
                 self.settings.clone(),

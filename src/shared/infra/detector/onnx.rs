@@ -4,7 +4,7 @@
 //! exported from Hugging Face Transformers.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use ort::session::Session;
 use ort::session::builder::{AutoDevicePolicy, GraphOptimizationLevel};
@@ -34,10 +34,19 @@ impl OnnxDetector {
     }
 }
 
+/// ONNX Runtime allows one environment a process: every model shares it.
+static ENVIRONMENT: OnceLock<ort::environment::Environment> = OnceLock::new();
+
 /// A session on the CPU alone, one thread: even on a Mac, where ONNX Runtime would pick CoreML.
 fn session(model: &Path) -> ort::Result<Session> {
-    let environment = ort::init().with_name("sentinela").build()?;
-    let session = Session::builder(&environment)?
+    let environment = match ENVIRONMENT.get() {
+        Some(environment) => environment,
+        None => {
+            let built = ort::init().with_name("sentinela").build()?;
+            ENVIRONMENT.get_or_init(|| built)
+        }
+    };
+    let session = Session::builder(environment)?
         .with_auto_device(AutoDevicePolicy::PreferCPU)?
         .with_optimization_level(GraphOptimizationLevel::Level3)?
         .with_intra_threads(1)?

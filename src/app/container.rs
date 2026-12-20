@@ -321,15 +321,41 @@ impl Container {
         let people = &config.people;
         let detect_people = media.clone().filter(|_| people.enabled && detect_motion.is_some()).and_then(|media| {
             let started = std::time::Instant::now();
-            let detector: Arc<dyn Detector> =
-                match OnnxDetector::load(std::path::Path::new(&people.model), std::path::Path::new(&people.labels), people.input) {
-                    Ok(detector) => Arc::new(detector),
+            let load = || -> Result<Arc<dyn Detector>, String> {
+                let detector = OnnxDetector::load(std::path::Path::new(&people.model), std::path::Path::new(&people.labels), people.input)?;
+                Ok(Arc::new(detector))
+            };
+            // One model a camera lets cameras that move at once be looked at at once, each on a core of its own. One
+            // shared model keeps it to one core, and the cameras take turns.
+            let looked_at = watched.iter().filter(|camera| camera.enabled && camera.substream().is_some());
+            let mut detectors: std::collections::HashMap<String, Arc<dyn Detector>> = std::collections::HashMap::new();
+            let mut shared: Option<Arc<dyn Detector>> = None;
+            for camera in looked_at {
+                let detector = match &shared {
+                    Some(detector) => Ok(detector.clone()),
+                    None => load(),
+                };
+                match detector {
+                    Ok(detector) => {
+                        if !people.parallel {
+                            shared = Some(detector.clone());
+                        }
+                        detectors.insert(camera.name.clone(), detector);
+                    }
                     Err(error) => {
                         tracing::warn!("{error}: person detection is off");
                         return None;
                     }
-                };
-            tracing::info!(model = people.model, input = people.input, ms = started.elapsed().as_millis() as u64, "Person detection is on");
+                }
+            }
+            tracing::info!(
+                model = people.model,
+                input = people.input,
+                parallel = people.parallel,
+                models = if people.parallel { detectors.len() } else { detectors.len().min(1) },
+                ms = started.elapsed().as_millis() as u64,
+                "Person detection is on"
+            );
             let settings = PeopleSettings {
                 label: people.label.clone(),
                 min_confidence: (people.confidence_percent / 100.0) as f32,
@@ -346,7 +372,7 @@ impl Container {
                 db.clone(),
                 watched.clone(),
                 media,
-                detector,
+                detectors,
                 activity.clone(),
                 snapshots,
                 bus.clone(),

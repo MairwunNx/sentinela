@@ -336,6 +336,9 @@ pub struct People {
     /// Seconds it keeps looking after the last motion.
     #[schemars(range(min = 1, max = 120))]
     pub watch_seconds: u32,
+    /// A model for each camera, so cameras that move at once are looked at at once, each on a core of its own, for
+    /// about 100 MB a camera. Off, one model serves every camera on one core, and they take turns.
+    pub parallel: bool,
 }
 
 impl Default for People {
@@ -353,6 +356,7 @@ impl Default for People {
             hits: 2,
             window: 4,
             watch_seconds: 10,
+            parallel: true,
         }
     }
 }

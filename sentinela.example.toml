@@ -100,6 +100,7 @@ height = 720                  # 90–1440
 hits = 2                      # a person in at least hits of the last window frames
 window = 4                    # 1–30
 watch_seconds = 10            # 1–120: how long it looks after the motion ends
+parallel = true               # a model for each camera, about 100 MB each: cameras that move at once don't wait
 
 # The link home. While the home is guarded, Sentinela keeps each camera's streams open in go2rtc and checks every
 # check_seconds when each camera last sent a frame and a sound, and whether its RTSP port answers. A camera silent
