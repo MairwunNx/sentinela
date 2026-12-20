@@ -4,9 +4,9 @@ title: Стек в инфраструктуре и сторож сторожа
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:17:15Z'
+updated_date: '2026-12-20T00:21:10Z'
 field_updated_at:
-  content: '2026-12-20T00:17:15.918Z'
+  content: '2026-12-20T00:21:10.180Z'
 labels:
   - infra
 milestone: m-0
@@ -47,6 +47,8 @@ workflow_history:
 - [ ] #5 Ночной бэкап SQLite в R2 (`sentinela-backups`) процедурой Komodo по образцу coinbeat, медиа не бэкапится
 - [ ] #6 Строка в таблице стеков README и CLAUDE.md инфраструктуры, карточка на странице ops
 - [ ] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры по своим правилам, отдельной проверки стека не нужно
+- [ ] #8 Проверка связи из TASK-8 в стеке видит обе камеры через туннель: TCP 554, свежие кадр и звук (перенесено из TASK-8 #1)
+- [ ] #9 Живое видео через прокси MSE открывается на sec.mairwunnx.com через туннель Cloudflare (перенесено из TASK-15 #4)
 <!-- AC:END -->
 
 ## Implementation Notes

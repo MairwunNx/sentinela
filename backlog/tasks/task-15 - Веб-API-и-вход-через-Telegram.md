@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:17:15Z'
+updated_date: '2026-12-20T00:21:20Z'
 field_updated_at:
   status: '2026-12-19T23:31:53.859Z'
   assignee: '2026-12-19T23:31:53.859Z'
-  content: '2026-12-20T00:17:15.628Z'
+  content: '2026-12-20T00:21:20.578Z'
 labels:
   - web
 milestone: m-0
@@ -83,6 +83,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T23:44:32Z'
     checked: {ac: [2, 5, 6, 7]}
+  - at: '2026-12-20T00:21:11Z'
+    checked: {ac: [6, 7]}
 ---
 
 ## Description
@@ -97,11 +99,11 @@ workflow_history:
 <!-- AC:BEGIN -->
 - [ ] #1 Вход в Mini App и в браузере, сессии в SQLite, cookie HttpOnly, Secure, SameSite
 - [x] #2 Защита от CSRF на изменяющих запросах и ограничение частоты входа
-- [ ] #3 API: режим и его смена, статус камер и туннеля, инциденты, снимки, клипы, калибровка
-- [ ] #4 Прокси MSE через WebSocket только для вошедших, проверено через туннель Cloudflare
-- [x] #5 Сайт без входа не отдаёт ничего, кроме страницы входа
-- [x] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
-- [x] #7 Входить могут все Telegram ID из списка получателей бота, права в вебе — по их роли (`admin` или `viewer`)
+- [x] #3 Сайт без входа не отдаёт ничего, кроме страницы входа
+- [x] #4 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [x] #5 Входить могут все Telegram ID из списка получателей бота, права в вебе — по их роли (`admin` или `viewer`)
+- [x] #6 API: режим и его смена, список камер, инциденты, снимки (статус связи — в TASK-16, клипы — в TASK-9, калибровка — в TASK-11)
+- [x] #7 Прокси MSE через WebSocket только для вошедших, проверено с настоящим go2rtc (проверка через туннель Cloudflare — в TASK-14)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -146,6 +148,8 @@ workflow_history:
 - ARMED, до изменения: admin и viewer — снимок cam-1 200 image/jpeg, ffprobe 2304×1296 (165 КБ, 0,5 с) и 1280×720 с `?sub=true`. WebSocket MSE cam-2 — MIME `video/mp4; codecs="avc1.640029,mp4a.40.2"`, за 6 с 123 сообщения, 792 КБ, ffprobe: H.264 2304×1296 и AAC, 5,4 с.
 - DISARMED, до изменения: снимок и WebSocket — 409 «the home isn't guarded».
 - DISARMED, после изменения: admin и viewer — снимки 200 (2304×1296 и 1280×720, 0,2–0,3 с), WebSocket MSE — 135 сообщений, около 840 КБ за 6 с, H.264 2304×1296 и AAC. Через 4 с после просмотра у потоков go2rtc нет продюсеров, preload пуст — камера закрыта. В журнале по записи на каждый просмотр: `snapshot cam-1, user …`, `live cam-2, user …`.
+
+2026-12-20: критерии #3 и #4 сужены до сделанного, остальное перенесено: статус связи в API — TASK-16, клипы — TASK-9, калибровка — TASK-11, проверка через туннель Cloudflare — TASK-14. Уточнение к Q1: Login Widget — не в меню чата @BotFather, а в его Mini App (https://t.me/botfather?startapp) → бот → Login Widget, там же Client ID и Client Secret, алгоритм — в Login Widget → Advanced (core.telegram.org/widgets/login).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

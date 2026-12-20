@@ -4,9 +4,9 @@ title: Детекция движения и звука, калибровка
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:44:41Z'
+updated_date: '2026-12-20T00:21:11Z'
 field_updated_at:
-  content: '2026-12-19T23:44:41.497Z'
+  content: '2026-12-20T00:21:11.548Z'
 labels:
   - detection
 milestone: m-0
@@ -40,6 +40,7 @@ workflow_history:
 - [ ] #4 Детекция работает только в `ARMING` и `ARMED`
 - [ ] #5 CPU на две камеры замерен и записан в doc-2
 - [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [ ] #7 API калибровки для веба: чтение и изменение порогов, менять может только admin (перенесено из TASK-15 #3)
 <!-- AC:END -->
 
 ## Implementation Notes
