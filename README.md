@@ -6,4 +6,4 @@ The full documentation lives in the [wiki](https://github.com/MairwunNx/sentinel
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The image carries the person detector D-FINE-N under Apache-2.0 and ONNX Runtime under MIT: [NOTICE](NOTICE) lists them.

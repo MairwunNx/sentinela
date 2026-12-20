@@ -7,6 +7,7 @@ use tokio::task::JoinHandle;
 
 use crate::entities::arming;
 use crate::entities::camera::Camera;
+use crate::shared::infra::activity::Activity;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::events::{Event, EventKind, EventSender, Severity};
 use crate::shared::infra::media::Media;
@@ -42,7 +43,7 @@ pub struct MotionSettings {
 }
 
 /// Watches each enabled camera's substream for motion while the home is guarded, and sends a `Motion` event with
-/// the zone and the share of it that moved. A change of most of the picture at once is the light or the camera's
+/// the zone and the share of it that moved, and tells [Activity] while something moves. A change of most of the picture at once is the light or the camera's
 /// exposure: the detector takes the new picture as its background and stays quiet until it calms down. A turn of
 /// the camera does the same.
 pub struct DetectMotion {
@@ -50,14 +51,23 @@ pub struct DetectMotion {
     cameras: Vec<Camera>,
     media: Arc<Media>,
     scene: SceneChanges,
+    activity: Activity,
     bus: EventSender,
     settings: MotionSettings,
 }
 
 impl DetectMotion {
-    pub fn new(db: Db, cameras: Vec<Camera>, media: Arc<Media>, scene: SceneChanges, bus: EventSender, settings: MotionSettings) -> Self {
+    pub fn new(
+        db: Db,
+        cameras: Vec<Camera>,
+        media: Arc<Media>,
+        scene: SceneChanges,
+        activity: Activity,
+        bus: EventSender,
+        settings: MotionSettings,
+    ) -> Self {
         let cameras = cameras.into_iter().filter(|camera| camera.enabled && camera.substream().is_some()).collect();
-        Self { db, cameras, media, scene, bus, settings }
+        Self { db, cameras, media, scene, activity, bus, settings }
     }
 
     /// Starts a watch on every camera when the home becomes guarded and stops them when it's disarmed, until `stop`.
@@ -105,6 +115,7 @@ impl DetectMotion {
                     camera.clone(),
                     self.media.clone(),
                     self.scene.subscribe(),
+                    self.activity.clone(),
                     self.bus.clone(),
                     self.settings.clone(),
                 )));
@@ -138,6 +149,7 @@ async fn watch_camera(
     camera: Camera,
     media: Arc<Media>,
     mut scene: broadcast::Receiver<String>,
+    activity: Activity,
     bus: EventSender,
     settings: MotionSettings,
 ) {
@@ -157,7 +169,11 @@ async fn watch_camera(
                     tracing::warn!(camera = camera.name, "The substream ended: motion detection tries again");
                     return;
                 };
-                for event in watch.frame(&frame, now_ms()) {
+                let events = watch.frame(&frame, now_ms());
+                if watch.moving {
+                    activity.moved(&camera.name);
+                }
+                for event in events {
                     if bus.send(event).await.is_err() {
                         return;
                     }
@@ -187,6 +203,8 @@ struct Watch {
     streak: HashMap<Option<String>, u32>,
     /// When each zone sent its last event.
     last_event: HashMap<Option<String>, i64>,
+    /// The last frame moved in some zone for `frames` in a row, whether or not it raised an event.
+    moving: bool,
 }
 
 impl Watch {
@@ -216,6 +234,7 @@ impl Watch {
             settle_until: 0,
             streak: HashMap::new(),
             last_event: HashMap::new(),
+            moving: false,
         }
     }
 
@@ -229,6 +248,7 @@ impl Watch {
 
     /// Compares a frame and returns the events it raises.
     fn frame(&mut self, frame: &[u8], now: i64) -> Vec<Event> {
+        self.moving = false;
         let Some(background) = &mut self.background else {
             self.background = Some(Background::new(frame));
             self.settle_until = self.settle_until.max(now + self.settings.settle_ms);
@@ -285,6 +305,7 @@ impl Watch {
             if *streak < self.settings.frames {
                 continue;
             }
+            self.moving = true;
             if self.last_event.get(&zone).is_some_and(|&last| now - last < self.settings.repeat_ms) {
                 continue;
             }
@@ -300,6 +321,7 @@ impl Watch {
                 at: now,
                 severity: Severity::Info,
                 detail: Some(format!("{:.1} % of {place} moved", share * 100.0)),
+                picture: None,
             });
         }
         events

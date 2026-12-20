@@ -8,6 +8,7 @@ pub mod check_link;
 pub mod choose_language;
 pub mod deliver_notification;
 pub mod detect_motion;
+pub mod detect_people;
 pub mod detect_sound;
 pub mod disarm;
 pub mod export_clip;

@@ -1,0 +1,20 @@
+Sentinela
+Copyright (c) 2026 Pavel Erokhin. MIT License, see LICENSE.
+
+Sentinela's image and binary carry third-party work under their own licenses.
+
+D-FINE-N, the person detector's model (dfine-n-coco.onnx in the image)
+  The weights of D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement,
+  by Yansong Peng, Hebei Li, Peixi Wu, Yueyi Zhang, Xiaoyan Sun, and Feng Wu, trained on COCO.
+  Source: https://github.com/Peterande/D-FINE
+  Weights as published by the Hugging Face port: https://huggingface.co/ustc-community/dfine-nano-coco
+  (revision 066438d3d8f0da137a37b38fdf3368fd4afceced), exported to ONNX by scripts/export_detector.py.
+  License: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+
+ONNX Runtime, which runs the model (linked into the binary)
+  Copyright (c) Microsoft Corporation.
+  Source: https://github.com/microsoft/onnxruntime
+  License: MIT License, https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+COCO labels (models/coco-labels.txt)
+  The class names of the COCO dataset, as the model orders them. https://cocodataset.org

@@ -74,6 +74,23 @@ repeat_seconds = 10           # 1–600 between two events of one zone, or of on
 sound_threshold_db = 20       # 3–60 dB over the background, until you confirm a calibration
 calibration_minutes = 30      # 1–240
 
+# Person detection: while the home is guarded and a camera sees motion, a model looks at its substream a few frames a
+# second, and a person raises a `person` event with a still that frames everyone found. The image carries D-FINE-N
+# (Apache-2.0), trained on COCO. Any DETR-family model in ONNX with the same input and outputs fits.
+[people]
+enabled = true
+model = "/usr/local/share/sentinela/dfine-n-coco.onnx"
+labels = "/usr/local/share/sentinela/coco-labels.txt"  # one label a line, in the model's order
+label = "person"
+input = 640                   # 160–1280 pixels: 640 finds people best, 320 runs 2.5 times faster
+confidence_percent = 50       # 1–99
+fps = 3                       # 1–10 frames a second while something moves
+width = 1280                  # 160–2560, the frames' and the stills' size
+height = 720                  # 90–1440
+hits = 2                      # a person in at least hits of the last window frames
+window = 4                    # 1–30
+watch_seconds = 10            # 1–120: how long it looks after the motion ends
+
 # The link home. While the home is guarded, Sentinela keeps each camera's streams open in go2rtc and checks every
 # check_seconds when each camera last sent a frame and a sound, and whether its RTSP port answers. A camera silent
 # for lost_seconds is an event of high severity, every camera at once is CRITICAL: no link or no power at home.

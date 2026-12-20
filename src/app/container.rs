@@ -21,6 +21,7 @@ use crate::features::{
     choose_language::ChooseLanguage,
     deliver_notification::{DeliverNotification, Route},
     detect_motion::{DetectMotion, MotionSettings},
+    detect_people::{DetectPeople, PeopleSettings},
     detect_sound::DetectSound,
     disarm::Disarm,
     export_clip::ExportClip,
@@ -55,9 +56,12 @@ use crate::features::{
     watch_live::WatchLive,
 };
 use crate::shared::api::rate_limit::Limit;
+use crate::shared::infra::activity::Activity;
 use crate::shared::infra::bucket::Bucket;
 use crate::shared::infra::config::{self, AlarmTrigger, Config, TelegramRole};
 use crate::shared::infra::db::{self, Backend, Db};
+use crate::shared::infra::detector::Detector;
+use crate::shared::infra::detector::onnx::OnnxDetector;
 use crate::shared::infra::events::{self, EventKind, EventReceiver, EventSender, Source};
 use crate::shared::infra::go2rtc::Go2rtc;
 use crate::shared::infra::heartbeat::Heartbeat;
@@ -69,6 +73,7 @@ use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission
 use crate::shared::infra::onvif::Onvif;
 use crate::shared::infra::remux::Remux;
 use crate::shared::infra::scene::SceneChanges;
+use crate::shared::infra::snapshots::Snapshots;
 use crate::shared::infra::sources::local;
 use crate::shared::infra::streams::{Go2rtcStreams, NoStreams, StreamControl};
 use crate::shared::infra::telegram_login::TelegramOidc;
@@ -136,6 +141,7 @@ pub struct Container {
     /// The detectors, while `[detection]` and go2rtc have them on.
     pub detect_motion: Option<Arc<DetectMotion>>,
     pub detect_sound: Option<Arc<DetectSound>>,
+    pub detect_people: Option<Arc<DetectPeople>>,
     pub calibrate_sound: Arc<CalibrateSound>,
     pub show_calibration: Arc<ShowCalibration>,
     pub set_sound_threshold: Arc<SetSoundThreshold>,
@@ -285,6 +291,7 @@ impl Container {
         let detection = &config.detection;
         let media = config.go2rtc.rtsp_url.as_deref().map(|url| Arc::new(Media::new(url)));
         let scene = SceneChanges::new();
+        let activity = Activity::new();
         let repeat_ms = i64::from(detection.repeat_seconds) * 1000;
         let detect_motion = media.clone().filter(|_| detection.motion).map(|media| {
             let settings = MotionSettings {
@@ -298,7 +305,42 @@ impl Container {
                 settle_ms: i64::from(detection.settle_seconds) * 1000,
                 repeat_ms,
             };
-            Arc::new(DetectMotion::new(db.clone(), watched.clone(), media, scene.clone(), bus.clone(), settings))
+            Arc::new(DetectMotion::new(db.clone(), watched.clone(), media, scene.clone(), activity.clone(), bus.clone(), settings))
+        });
+        let people = &config.people;
+        let detect_people = media.clone().filter(|_| people.enabled && detect_motion.is_some()).and_then(|media| {
+            let started = std::time::Instant::now();
+            let detector: Arc<dyn Detector> =
+                match OnnxDetector::load(std::path::Path::new(&people.model), std::path::Path::new(&people.labels), people.input) {
+                    Ok(detector) => Arc::new(detector),
+                    Err(error) => {
+                        tracing::warn!("{error}: person detection is off");
+                        return None;
+                    }
+                };
+            tracing::info!(model = people.model, input = people.input, ms = started.elapsed().as_millis() as u64, "Person detection is on");
+            let settings = PeopleSettings {
+                label: people.label.clone(),
+                min_confidence: (people.confidence_percent / 100.0) as f32,
+                fps: people.fps,
+                width: people.width,
+                height: people.height,
+                hits: people.hits as usize,
+                window: people.window as usize,
+                watch_ms: i64::from(people.watch_seconds) * 1000,
+                repeat_ms,
+            };
+            let snapshots = Arc::new(Snapshots::new(PathBuf::from(&config.storage.data_dir).join("snapshots")));
+            Some(Arc::new(DetectPeople::new(
+                db.clone(),
+                watched.clone(),
+                media,
+                detector,
+                activity.clone(),
+                snapshots,
+                bus.clone(),
+                settings,
+            )))
         });
         let detect_sound = media.clone().filter(|_| detection.sound).map(|media| {
             Arc::new(DetectSound::new(db.clone(), watched.clone(), media, bus.clone(), detection.sound_threshold_db, repeat_ms))
@@ -443,6 +485,7 @@ impl Container {
             show_calibration,
             detect_motion,
             detect_sound,
+            detect_people,
             calibrate_sound,
             set_sound_threshold,
             bus: Some((bus, bus_out)),

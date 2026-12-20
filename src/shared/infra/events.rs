@@ -2,6 +2,7 @@
 //! and sends [Event]s into one channel. The core reads the channel and knows no source by name.
 
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 
 use serde::{Deserialize, Serialize};
@@ -74,6 +75,8 @@ pub struct Event {
     pub severity: Severity,
     /// Words for a person, such as how long a camera was silent.
     pub detail: Option<String>,
+    /// A still of what the source saw, such as a JPEG with frames around the people found, on the server's disk.
+    pub picture: Option<PathBuf>,
 }
 
 pub type EventSender = mpsc::Sender<Event>;

@@ -7,7 +7,7 @@ use crate::entities::event;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::events::{Event, EventKind};
 use crate::shared::infra::metrics::Metrics;
-use crate::shared::infra::notify::{Notification, Outbox, Severity, Text};
+use crate::shared::infra::notify::{Media, MediaKind, Notification, Outbox, Severity, Text};
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::sign::Signer;
 use crate::shared::lib::time::now_ms;
@@ -82,6 +82,12 @@ impl HandleEvent {
         let mut notification = Notification::new(severity, title, body, now);
         notification.incident = Some(arming::incident_key(to.since));
         notification.actions = arming::intrusion_buttons(&self.signer, now);
+        // The still the source took, such as the people the person detector framed, goes with the alert.
+        if let Some(path) = &event.picture {
+            let bytes = tokio::fs::metadata(path).await.map(|meta| meta.len()).unwrap_or(0);
+            tracing::info!(still = %path.display(), bytes, "The alert carries a still");
+            notification.media.push(Media { kind: MediaKind::Photo, path: path.clone(), bytes, link: None });
+        }
         self.outbox.post(notification);
         Ok(())
     }

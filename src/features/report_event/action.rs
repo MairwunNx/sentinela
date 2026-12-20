@@ -34,6 +34,7 @@ impl ReportEvent {
             at: now_ms(),
             severity: Severity::Info,
             detail: None,
+            picture: None,
         };
         if self.inbox.send(event).await { Ok(()) } else { Err(AppError::Conflict("the local source has stopped".into())) }
     }

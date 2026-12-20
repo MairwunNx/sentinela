@@ -246,6 +246,7 @@ impl CheckLink {
             at: now,
             severity: notice.severity,
             detail: Some(notice.detail),
+            picture: None,
         };
         if self.bus.send(event).await.is_err() {
             tracing::error!("The event bus is closed: a link event is lost");

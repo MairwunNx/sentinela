@@ -8,6 +8,7 @@ pub mod loudness;
 pub mod picture;
 pub mod rate_limit;
 pub mod retry;
+pub mod rgb;
 pub mod secret;
 pub mod sign;
 pub mod text;

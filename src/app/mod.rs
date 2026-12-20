@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use crate::features::{
-    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_sound, handle_event, record_video, send_heartbeat,
-    show_config_schema, snapshot_database, store_recordings,
+    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_people, detect_sound, handle_event, record_video,
+    send_heartbeat, show_config_schema, snapshot_database, store_recordings,
 };
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
@@ -130,6 +130,9 @@ async fn run(config: Config) -> ExitCode {
     }
     if let Some(detect) = container.detect_sound.clone() {
         tasks.push(tokio::spawn(detect_sound::run(detect, stopped.clone())));
+    }
+    if let Some(detect) = container.detect_people.clone() {
+        tasks.push(tokio::spawn(detect_people::run(detect, stopped.clone())));
     }
     if let Some(snapshot) = &container.snapshot_database {
         tasks.push(tokio::spawn(snapshot_database::run(snapshot.clone(), stopped.clone())));

@@ -9,5 +9,5 @@ pub mod telegram;
 pub mod webhook;
 
 pub use command::{Command, Inbound, Input, Permission};
-pub use model::{Action, ActionKind, Language, Notification, Notifier, NotifyError, Recipient, Severity, Text};
+pub use model::{Action, ActionKind, Language, Media, MediaKind, Notification, Notifier, NotifyError, Recipient, Severity, Text};
 pub use outbox::{Outbox, OutboxReceiver, outbox};

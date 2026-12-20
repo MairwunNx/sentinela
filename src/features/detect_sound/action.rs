@@ -158,6 +158,7 @@ async fn listen_to(
             at: now,
             severity: Severity::Info,
             detail: Some(format!("{level:.1} dBFS, {excess:.1} dB over the background of {background_db:.1} dBFS")),
+            picture: None,
         };
         if bus.send(event).await.is_err() {
             return;

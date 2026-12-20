@@ -1,6 +1,8 @@
+pub mod activity;
 pub mod bucket;
 pub mod config;
 pub mod db;
+pub mod detector;
 pub mod events;
 pub mod go2rtc;
 pub mod heartbeat;
@@ -12,6 +14,7 @@ pub mod onvif;
 pub mod probe;
 pub mod remux;
 pub mod scene;
+pub mod snapshots;
 pub mod sources;
 pub mod streams;
 pub mod telegram_login;

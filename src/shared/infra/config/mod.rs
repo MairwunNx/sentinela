@@ -413,6 +413,22 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     if !config.cameras.iter().any(|camera| camera.enabled) {
         warnings.push("cameras: none is on, so there's nothing to guard".into());
     }
+    let people = &config.people;
+    if people.hits > people.window {
+        return Err(format!("people.hits: {} can't be more than people.window, {}", people.hits, people.window));
+    }
+    if people.label.trim().is_empty() {
+        return Err("people.label: must name the model's label for a person".into());
+    }
+    if people.enabled && !config.detection.motion {
+        warnings.push("people.enabled: person detection waits for motion, and detection.motion is off".into());
+    } else if people.enabled {
+        for (key, path) in [("people.model", &people.model), ("people.labels", &people.labels)] {
+            if !std::path::Path::new(path).is_file() {
+                warnings.push(format!("{key}: no file at {path}, so person detection is off"));
+            }
+        }
+    }
     let notify = &mut config.notify;
     notify.web_url = notify.web_url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
     if let Some(url) = &notify.web_url

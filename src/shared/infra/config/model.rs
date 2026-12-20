@@ -20,6 +20,7 @@ pub struct Config {
     pub alarm: Alarm,
     pub recording: Recording,
     pub detection: Detection,
+    pub people: People,
     pub link: Link,
     pub camera_account: CameraAccount,
     /// Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.
@@ -269,6 +270,62 @@ impl Default for Detection {
             repeat_seconds: 10,
             sound_threshold_db: 20.0,
             calibration_minutes: 30,
+        }
+    }
+}
+
+/// Person detection: while the home is guarded and the motion detector sees motion, a model looks at the camera's
+/// substream a few frames a second. Off with `detection.motion` off, since it waits for motion.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct People {
+    pub enabled: bool,
+    /// The model in ONNX: a DETR-family detector, such as D-FINE, with the input `pixel_values` and the outputs
+    /// `logits` and `pred_boxes`. The image carries D-FINE-N trained on COCO.
+    pub model: String,
+    /// The model's labelmap: a text file with one label a line, in the order of its classes.
+    pub labels: String,
+    /// The label that means a person.
+    pub label: String,
+    /// The side of the square the model sees, in pixels: 640 finds people best, 320 runs 2.5 times faster.
+    #[schemars(range(min = 160, max = 1280))]
+    pub input: u32,
+    /// How sure the model must be, in percent, that it sees a person.
+    #[schemars(range(min = 1, max = 99))]
+    pub confidence_percent: f64,
+    /// Frames a second it looks at, while something moves.
+    #[schemars(range(min = 1, max = 10))]
+    pub fps: u32,
+    /// The size of the frames it reads, in pixels: the stills with the frames around people have it too.
+    #[schemars(range(min = 160, max = 2560))]
+    pub width: u32,
+    #[schemars(range(min = 90, max = 1440))]
+    pub height: u32,
+    /// A person is there when at least `hits` of the last `window` frames show one.
+    #[schemars(range(min = 1, max = 30))]
+    pub hits: u32,
+    #[schemars(range(min = 1, max = 30))]
+    pub window: u32,
+    /// Seconds it keeps looking after the last motion.
+    #[schemars(range(min = 1, max = 120))]
+    pub watch_seconds: u32,
+}
+
+impl Default for People {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            model: "/usr/local/share/sentinela/dfine-n-coco.onnx".into(),
+            labels: "/usr/local/share/sentinela/coco-labels.txt".into(),
+            label: "person".into(),
+            input: 640,
+            confidence_percent: 50.0,
+            fps: 3,
+            width: 1280,
+            height: 720,
+            hits: 2,
+            window: 4,
+            watch_seconds: 10,
         }
     }
 }

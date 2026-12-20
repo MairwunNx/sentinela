@@ -545,6 +545,94 @@
       },
       "type": "object"
     },
+    "People": {
+      "additionalProperties": false,
+      "description": "Person detection: while the home is guarded and the motion detector sees motion, a model looks at the camera's\nsubstream a few frames a second. Off with `detection.motion` off, since it waits for motion.",
+      "properties": {
+        "confidence_percent": {
+          "default": 50.0,
+          "description": "How sure the model must be, in percent, that it sees a person.",
+          "format": "double",
+          "maximum": 99,
+          "minimum": 1,
+          "type": "number"
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "fps": {
+          "default": 3,
+          "description": "Frames a second it looks at, while something moves.",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "height": {
+          "default": 720,
+          "format": "uint32",
+          "maximum": 1440,
+          "minimum": 90,
+          "type": "integer"
+        },
+        "hits": {
+          "default": 2,
+          "description": "A person is there when at least `hits` of the last `window` frames show one.",
+          "format": "uint32",
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "input": {
+          "default": 640,
+          "description": "The side of the square the model sees, in pixels: 640 finds people best, 320 runs 2.5 times faster.",
+          "format": "uint32",
+          "maximum": 1280,
+          "minimum": 160,
+          "type": "integer"
+        },
+        "label": {
+          "default": "person",
+          "description": "The label that means a person.",
+          "type": "string"
+        },
+        "labels": {
+          "default": "/usr/local/share/sentinela/coco-labels.txt",
+          "description": "The model's labelmap: a text file with one label a line, in the order of its classes.",
+          "type": "string"
+        },
+        "model": {
+          "default": "/usr/local/share/sentinela/dfine-n-coco.onnx",
+          "description": "The model in ONNX: a DETR-family detector, such as D-FINE, with the input `pixel_values` and the outputs\n`logits` and `pred_boxes`. The image carries D-FINE-N trained on COCO.",
+          "type": "string"
+        },
+        "watch_seconds": {
+          "default": 10,
+          "description": "Seconds it keeps looking after the last motion.",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "width": {
+          "default": 1280,
+          "description": "The size of the frames it reads, in pixels: the stills with the frames around people have it too.",
+          "format": "uint32",
+          "maximum": 2560,
+          "minimum": 160,
+          "type": "integer"
+        },
+        "window": {
+          "default": 4,
+          "format": "uint32",
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Recording": {
       "additionalProperties": false,
       "description": "Recording while armed.",
@@ -950,6 +1038,23 @@
         "language": "en",
         "web_url": null,
         "webhooks": []
+      }
+    },
+    "people": {
+      "$ref": "#/$defs/People",
+      "default": {
+        "confidence_percent": 50.0,
+        "enabled": true,
+        "fps": 3,
+        "height": 720,
+        "hits": 2,
+        "input": 640,
+        "label": "person",
+        "labels": "/usr/local/share/sentinela/coco-labels.txt",
+        "model": "/usr/local/share/sentinela/dfine-n-coco.onnx",
+        "watch_seconds": 10,
+        "width": 1280,
+        "window": 4
       }
     },
     "recording": {

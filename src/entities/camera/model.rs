@@ -80,6 +80,24 @@ impl Camera {
     pub fn substream(&self) -> Option<&str> {
         self.streams.get(1).map(String::as_str)
     }
+
+    /// Whether a point of the picture, in fractions of its width and height, lies under a mask.
+    pub fn masked(&self, (x, y): (f64, f64)) -> bool {
+        self.mask.iter().any(|rect| covers(rect, (x, y)))
+    }
+
+    /// The zone a point of the picture belongs to: the first area that covers it, or else the first zone no area
+    /// names, the rest of the picture.
+    pub fn zone_at(&self, (x, y): (f64, f64)) -> Option<String> {
+        if let Some((zone, _)) = self.areas.iter().find(|(_, rect)| covers(rect, (x, y))) {
+            return Some(zone.clone());
+        }
+        self.zones.iter().find(|zone| !self.areas.iter().any(|(named, _)| named == *zone)).cloned()
+    }
+}
+
+fn covers(rect: &Rect, (x, y): (f64, f64)) -> bool {
+    x >= rect[0] && x < rect[2] && y >= rect[1] && y < rect[3]
 }
 
 /// The host and port of an RTSP URL, 554 when it names none.
