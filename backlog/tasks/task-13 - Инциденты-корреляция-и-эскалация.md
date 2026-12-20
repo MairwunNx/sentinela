@@ -4,9 +4,9 @@ title: 'Инциденты: корреляция и эскалация'
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T19:54:08Z'
+updated_date: '2026-12-20T02:11:54Z'
 field_updated_at:
-  content: '2026-12-19T19:54:08.624Z'
+  content: '2026-12-20T02:11:54.958Z'
 labels:
   - core
 milestone: m-0
@@ -47,3 +47,9 @@ workflow_history:
 - [ ] #5 Пауза уведомлений не глушит обрыв связи и CRITICAL (решение: так или иначе — спросить меня)
 - [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Из TASK-9 (2026-12-20): закрепление записей держит только уже записанные сегменты — при закрытии инцидента закрепить отрезок ещё раз (до +60 с после конца).
+<!-- SECTION:NOTES:END -->

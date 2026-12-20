@@ -1,15 +1,15 @@
 ---
 id: TASK-14
 title: Стек в инфраструктуре и сторож сторожа
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T01:31:23Z'
+updated_date: '2026-12-20T02:11:54Z'
 field_updated_at:
-  status: '2026-12-20T00:31:00.674Z'
+  status: '2026-12-20T02:11:54.804Z'
   assignee: '2026-12-20T00:31:00.675Z'
-  content: '2026-12-20T01:31:23.062Z'
+  content: '2026-12-20T02:11:54.804Z'
 labels:
   - infra
 milestone: m-0
@@ -40,6 +40,10 @@ workflow_history:
     checked: {ac: [1, 3, 4, 5, 6, 8, 9, 11]}
   - at: '2026-12-20T01:31:23Z'
     checked: {ac: [10]}
+  - at: '2026-12-20T02:11:54Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -53,7 +57,7 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 `stacks/sentinela/compose.yaml`: три сервиса с `mem_limit`, данные в `/srv/sentinela`, сервис на `edge` с меткой Traefik и меткой Prometheus
-- [ ] #2 Секреты (`SENTINELA_TELEGRAM_BOT_TOKEN` и остальные) — в `secrets.toml`, в стек приходят через Komodo, вебхук на `ship` работает
+- [x] #2 Секреты (`SENTINELA_TELEGRAM_BOT_TOKEN` и остальные) — в `secrets.toml`, в стек приходят через Komodo, вебхук на `ship` работает
 - [x] #3 `sec.mairwunnx.com` в `cloudflare.toml` после моего согласия, сайт открывается
 - [x] #4 Правило Grafana: sentinela не отвечает или Prometheus не видит её 2 минуты — алерт в Telegram, проверено остановкой контейнера
 - [x] #5 Ночной бэкап SQLite в R2 (`sentinela-backups`) процедурой Komodo по образцу coinbeat, медиа не бэкапится
@@ -113,4 +117,12 @@ Heartbeat (2026-12-20): владелец согласен. URL проверки 
 - #10 ждёт владельца: открыть https://sec.mairwunnx.com в браузере, нажать вход через Telegram, подтвердить в Telegram, вернуться на сайт — должен открыться интерфейс с ролью admin.
 
 2026-12-20 01:28:13 UTC: владелец вошёл в браузере на sec.mairwunnx.com через Telegram, лог сервера: «Signed in through a browser user_id=… role=admin». Страница после входа — текущая заглушка веба (интерфейс — TASK-16). Остался #2: доставка настоящего push через вебхук — при следующем релизе с ship=true.
+
+2026-12-20 02:05 UTC: релиз 0.1.0-alpha.2 с ship=true — ship.yml запинил образ (acf79e6 в <infra>), вебхук стека получил push (доставка 200), Komodo задеплоил: sentinela-sentinela-1 на 0.1.0-alpha.2, healthy, /health через Cloudflare отвечает новой версией.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Стек sentinela на сервере: wg, go2rtc, sentinela и ретранслятор sentinela-edge (socat) на edge с метками Traefik и Prometheus, mem_limit у всех, данные в /srv/sentinela. Секреты через Komodo, вебхук доставляет релизы (ship.yml → push → деплой), sec.mairwunnx.com через туннель Cloudflare, правило Grafana на 2 минуты без sentinela (проверено остановкой), ночной бэкап SQLite restic в sentinela-backups. Проверены камеры через туннель, живое видео MSE, вход владельца в браузере, первый и второй релизы. HEARTBEAT_URL ждёт SENTINELA_HEARTBEAT_URL от владельца.
+<!-- SECTION:FINAL_SUMMARY:END -->
