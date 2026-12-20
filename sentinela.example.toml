@@ -62,7 +62,7 @@ buffer_minutes = 15  # 1–240: the main stream's ring buffer
 # Disarmed, go2rtc closes the streams.
 [link]
 check_seconds = 10                    # 2–300
-lost_seconds = 30                     # 10–3600, at least two checks
+lost_seconds = 180                    # 10–3600, at least two checks
 # The router's tunnel address, pinged on each check too: then the outage of the home needs the router silent as well.
 # Its firewall must let the ping in. Leave it out when you can't add that rule, say, when another tool writes the
 # router's config: the cameras alone tell a silent home.

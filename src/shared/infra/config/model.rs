@@ -231,7 +231,7 @@ pub struct Link {
 
 impl Default for Link {
     fn default() -> Self {
-        Self { check_seconds: 10, lost_seconds: 30, router: None, heartbeat_url: None, heartbeat_seconds: 60 }
+        Self { check_seconds: 10, lost_seconds: 180, router: None, heartbeat_url: None, heartbeat_seconds: 60 }
     }
 }
 

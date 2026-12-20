@@ -301,7 +301,7 @@
           "writeOnly": true
         },
         "lost_seconds": {
-          "default": 30,
+          "default": 180,
           "description": "Seconds of silence before a camera or the router counts as lost.",
           "format": "uint32",
           "maximum": 3600,
@@ -738,7 +738,7 @@
         "check_seconds": 10,
         "heartbeat_seconds": 60,
         "heartbeat_url": null,
-        "lost_seconds": 30,
+        "lost_seconds": 180,
         "router": null
       }
     },
