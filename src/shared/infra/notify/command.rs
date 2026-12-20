@@ -12,10 +12,17 @@ pub enum Command {
     Status,
     Snapshots,
     Ack,
+    /// Listen to the background for some minutes, the config's default without them.
+    Calibrate {
+        minutes: Option<u32>,
+    },
+    /// Take the latest calibration's suggested sound thresholds.
+    CalibrateApply,
 }
 
 impl Command {
-    /// `/arm`, `/disarm`, `/mute 30`, `/status`, `/snap`, also with the bot's name after an @.
+    /// `/arm`, `/disarm`, `/mute 30`, `/status`, `/snap`, `/calibrate 30`, `/calibrate apply`, also with the bot's
+    /// name after an @.
     pub fn parse_text(text: &str) -> Option<Self> {
         let mut words = text.split_whitespace();
         let head = words.next()?.strip_prefix('/')?;
@@ -27,6 +34,11 @@ impl Command {
             "mute" => Some(Self::Mute { minutes: argument.map_or(Some(15), |text| text.parse().ok())? }),
             "status" | "start" => Some(Self::Status),
             "snap" => Some(Self::Snapshots),
+            "calibrate" => match argument {
+                None => Some(Self::Calibrate { minutes: None }),
+                Some("apply") => Some(Self::CalibrateApply),
+                Some(text) => Some(Self::Calibrate { minutes: Some(text.parse().ok()?) }),
+            },
             _ => None,
         }
     }

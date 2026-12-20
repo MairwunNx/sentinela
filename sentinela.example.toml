@@ -56,6 +56,24 @@ triggers = ["person", "contact"]
 [recording]
 buffer_minutes = 15  # 1–240: the main stream's ring buffer
 
+# Motion and sound detection while the home is guarded, on each camera's substream through go2rtc. A change of most
+# of the picture at once is the light or the exposure, not motion. A calibration (/calibrate in the bot, or
+# /local/calibration) suggests each camera's sound threshold, and the one you confirm lives in the database.
+[detection]
+motion = true                 # watch for motion
+sound = true                  # listen for sound
+fps = 5                       # 1–15 grey frames a second
+width = 320                   # 64–1280, the grey frames' size
+height = 180                  # 36–720
+pixel_threshold = 25          # 5–128 of 255: how much a pixel must change
+min_area_percent = 0.5        # 0.01–100 of a zone: how much must move
+frames = 3                    # 1–50 frames in a row
+light_change_percent = 40     # 5–100 of the picture at once: the light, not motion
+settle_seconds = 3            # 0–60: quiet after a light change or a turn
+repeat_seconds = 10           # 1–600 between two events of one zone, or of one camera's sound
+sound_threshold_db = 20       # 3–60 dB over the background, until you confirm a calibration
+calibration_minutes = 30      # 1–240
+
 # The link home. While the home is guarded, Sentinela keeps each camera's streams open in go2rtc and checks every
 # check_seconds when each camera last sent a frame and a sound, and whether its RTSP port answers. A camera silent
 # for lost_seconds is an event of high severity, every camera at once is CRITICAL: no link or no power at home.
@@ -73,7 +91,8 @@ heartbeat_seconds = 60                # 10–3600
 # go2rtc, the cameras' only client: Sentinela opens the streams through its API while the home is guarded, and
 # takes live video and snapshots from it for the web app.
 [go2rtc]
-url = "http://wg:1984"  # empty: no stream is pulled, no live video or snapshots, and only the cameras' ports are checked
+url = "http://wg:1984"  # empty: no stream is pulled, no live video, snapshots, or detection, and only the ports are checked
+# rtsp_url = "rtsp://wg:8554"  # its RTSP server, which the detectors read: the host of url with port 8554 by default
 
 # The cameras' local account (Tapo: “Camera Account” in the app), used by every camera that names none of its own.
 [camera_account]
@@ -91,6 +110,11 @@ zones = ["entry"]
 enabled = true
 ptz = true                # it turns: the bot and the web app show the arrows. tapo: true, generic: false
 # onvif_port = 2020       # its ONVIF service, which turns it, on the same host. tapo: 2020, generic: 80
+# Parts of the picture as [left, top, right, bottom], fractions from 0 to 1. mask: what motion detection ignores,
+# such as the camera's clock or a window. areas: parts of the picture that belong to one of the zones. The rest
+# belongs to the first zone no area names.
+mask = [[0, 0, 0.36, 0.06]]
+areas = [{ zone = "entry", rect = [0.4, 0.1, 0.6, 0.65] }]
 
 [[cameras]]
 name = "garden"

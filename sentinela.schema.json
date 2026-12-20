@@ -43,6 +43,31 @@
         }
       ]
     },
+    "AreaConfig": {
+      "additionalProperties": false,
+      "description": "A part of a camera's picture that belongs to a zone.",
+      "properties": {
+        "rect": {
+          "description": "`[left, top, right, bottom]` in fractions of the picture from 0 to 1.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "zone": {
+          "description": "One of the camera's `zones`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "zone",
+        "rect"
+      ],
+      "type": "object"
+    },
     "Arming": {
       "additionalProperties": false,
       "description": "Arming: the delays before the guard starts and before an entry raises the alarm.",
@@ -112,10 +137,32 @@
             "null"
           ]
         },
+        "areas": {
+          "default": [],
+          "description": "Parts of the picture that belong to one of `zones`, such as the front door to `entry`. The rest of the\npicture belongs to the first zone no area names.",
+          "items": {
+            "$ref": "#/$defs/AreaConfig"
+          },
+          "type": "array"
+        },
         "enabled": {
           "default": true,
           "description": "Off keeps the camera in the file without pulling its stream.",
           "type": "boolean"
+        },
+        "mask": {
+          "default": [],
+          "description": "Parts of the picture the motion detector ignores, such as a window or a TV, each `[left, top, right,\nbottom]` in fractions of the picture from 0 to 1: `[0.6, 0, 1, 0.5]` is the upper right part.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "type": "array"
         },
         "name": {
           "description": "Lower-case letters, digits, and hyphens, such as `hallway`. Alerts and the archive use it.",
@@ -247,13 +294,126 @@
       },
       "type": "object"
     },
+    "Detection": {
+      "additionalProperties": false,
+      "description": "Motion and sound detection while the home is guarded, on each enabled camera's substream through go2rtc.\nDisarmed, nothing is decoded.",
+      "properties": {
+        "calibration_minutes": {
+          "default": 30,
+          "description": "Minutes the calibration listens to the background when the request names none.",
+          "format": "uint32",
+          "maximum": 240,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "fps": {
+          "default": 5,
+          "description": "Frames a second the motion detector compares.",
+          "format": "uint32",
+          "maximum": 15,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "frames": {
+          "default": 3,
+          "description": "Frames in a row the change must last, so a flicker isn't motion.",
+          "format": "uint32",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "height": {
+          "default": 180,
+          "description": "The height of the grey frames, in pixels.",
+          "format": "uint32",
+          "maximum": 720,
+          "minimum": 36,
+          "type": "integer"
+        },
+        "light_change_percent": {
+          "default": 40.0,
+          "description": "A change of more than this share of the picture at once, in percent, is the light or the camera's exposure,\nnot motion: the detector takes the new picture as its background.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 5,
+          "type": "number"
+        },
+        "min_area_percent": {
+          "default": 0.5,
+          "description": "The least share of a zone's picture, in percent, that must change for motion.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "motion": {
+          "default": true,
+          "description": "Motion detection: FFmpeg decodes the substream into small grey frames, which Sentinela compares with the\nbackground.",
+          "type": "boolean"
+        },
+        "pixel_threshold": {
+          "default": 25,
+          "description": "How much a pixel's brightness must change, of 255, to count as changed.",
+          "format": "uint8",
+          "maximum": 128,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "repeat_seconds": {
+          "default": 10,
+          "description": "Seconds between two events of the same zone, or of the same camera's sound, while it goes on.",
+          "format": "uint32",
+          "maximum": 600,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "settle_seconds": {
+          "default": 3,
+          "description": "Seconds without motion events after the light changed or the camera turned, while the picture calms down.",
+          "format": "uint32",
+          "maximum": 60,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sound": {
+          "default": true,
+          "description": "Sound detection: the loudness of the substream's audio against the background.",
+          "type": "boolean"
+        },
+        "sound_threshold_db": {
+          "default": 20.0,
+          "description": "Decibels a sound must rise over the background, for a camera no calibration has set yet.",
+          "format": "double",
+          "maximum": 60,
+          "minimum": 3,
+          "type": "number"
+        },
+        "width": {
+          "default": 320,
+          "description": "The width of the grey frames, in pixels.",
+          "format": "uint32",
+          "maximum": 1280,
+          "minimum": 64,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Go2rtc": {
       "additionalProperties": false,
       "description": "go2rtc, the cameras' only client: live video and snapshots come from it.",
       "properties": {
+        "rtsp_url": {
+          "default": null,
+          "description": "Its RTSP server, which the detectors read. Empty: the host of `url` with port 8554.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "url": {
           "default": null,
-          "description": "Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video and no\nsnapshots.",
+          "description": "Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video, no\nsnapshots, and no detection.",
           "type": [
             "string",
             "null"
@@ -737,9 +897,28 @@
         "url": null
       }
     },
+    "detection": {
+      "$ref": "#/$defs/Detection",
+      "default": {
+        "calibration_minutes": 30,
+        "fps": 5,
+        "frames": 3,
+        "height": 180,
+        "light_change_percent": 40.0,
+        "min_area_percent": 0.5,
+        "motion": true,
+        "pixel_threshold": 25,
+        "repeat_seconds": 10,
+        "settle_seconds": 3,
+        "sound": true,
+        "sound_threshold_db": 20.0,
+        "width": 320
+      }
+    },
     "go2rtc": {
       "$ref": "#/$defs/Go2rtc",
       "default": {
+        "rtsp_url": null,
         "url": null
       }
     },

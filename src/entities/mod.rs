@@ -3,6 +3,7 @@
 pub mod alarm_trigger;
 pub mod arming;
 pub mod audit;
+pub mod calibration;
 pub mod camera;
 pub mod delivery;
 pub mod event;
@@ -11,3 +12,4 @@ pub mod link;
 pub mod segment;
 pub mod service_state;
 pub mod session;
+pub mod sound_threshold;

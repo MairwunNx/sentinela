@@ -1,5 +1,6 @@
 use crate::shared::infra::config::{CameraAccount, CameraConfig, CameraProfile};
 use crate::shared::infra::onvif::OnvifTarget;
+use crate::shared::lib::picture::Rect;
 use crate::shared::lib::secret::Secret;
 use crate::shared::lib::url::percent_encode;
 
@@ -10,6 +11,10 @@ pub struct Camera {
     /// Off: listed, but no stream is pulled. Nothing about one camera holds back another.
     pub enabled: bool,
     pub zones: Vec<String>,
+    /// Parts of the picture the motion detector ignores.
+    pub mask: Vec<Rect>,
+    /// Parts of the picture that belong to one of `zones`.
+    pub areas: Vec<(String, Rect)>,
     /// Whether it turns: the bot and the web app show the arrows.
     pub ptz: bool,
     /// Where its ONVIF service turns it, only for a camera that turns.
@@ -60,11 +65,20 @@ impl Camera {
             name: config.name.clone(),
             enabled: config.enabled,
             zones: config.zones.clone(),
+            mask: config.mask.clone(),
+            areas: config.areas.iter().map(|area| (area.zone.clone(), area.rect)).collect(),
             ptz,
             onvif,
             main: Secret::new(main),
             sub: sub.map(Secret::new),
         }
+    }
+}
+
+impl Camera {
+    /// go2rtc's name of the substream, if the camera has one: what the detectors read.
+    pub fn substream(&self) -> Option<&str> {
+        self.streams.get(1).map(String::as_str)
     }
 }
 

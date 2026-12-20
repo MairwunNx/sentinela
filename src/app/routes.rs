@@ -7,9 +7,9 @@ use axum::{Json, Router, middleware};
 use serde::Serialize;
 
 use crate::features::{
-    arm, authenticate, begin_browser_sign_in, disarm, finish_browser_sign_in, health, list_cameras, list_incidents, pause_alerts,
-    report_event, serve_metrics, set_alarm_triggers, show_alarm_triggers, show_me, show_mode, sign_in_mini_app, sign_out, take_snapshot,
-    turn_camera, watch_live,
+    arm, authenticate, begin_browser_sign_in, calibrate_sound, disarm, finish_browser_sign_in, health, list_cameras, list_incidents,
+    pause_alerts, report_event, serve_metrics, set_alarm_triggers, set_sound_threshold, show_alarm_triggers, show_calibration, show_me,
+    show_mode, sign_in_mini_app, sign_out, take_snapshot, turn_camera, watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -32,6 +32,13 @@ pub fn router(container: &Container) -> Router {
                 .with_state(container.show_alarm_triggers.clone())
                 .merge(put(set_alarm_triggers::handle).with_state(container.set_alarm_triggers.clone())),
         )
+        .route(
+            "/local/calibration",
+            get(show_calibration::handle)
+                .with_state(container.show_calibration.clone())
+                .merge(post(calibrate_sound::handle).with_state(container.calibrate_sound.clone())),
+        )
+        .route("/local/calibration/thresholds", put(set_sound_threshold::handle).with_state(container.set_sound_threshold.clone()))
         .layer(middleware::from_fn(local_only));
     let sign_in = Router::new()
         .route("/auth/mini-app", post(sign_in_mini_app::handle).with_state(container.sign_in_mini_app.clone()))
@@ -56,6 +63,13 @@ pub fn router(container: &Container) -> Router {
         .route("/cameras/{name}/live", get(watch_live::handle).with_state(container.watch_live.clone()))
         .route("/cameras/{name}/turn/{how}", post(turn_camera::handle).with_state(container.turn_camera.clone()))
         .route("/incidents", get(list_incidents::handle).with_state(container.list_incidents.clone()))
+        .route(
+            "/calibration",
+            get(show_calibration::handle)
+                .with_state(container.show_calibration.clone())
+                .merge(post(calibrate_sound::handle_web).with_state(container.calibrate_sound.clone())),
+        )
+        .route("/calibration/thresholds", put(set_sound_threshold::handle_web).with_state(container.set_sound_threshold.clone()))
         .route_layer(middleware::from_fn(csrf::require_token))
         .route_layer(middleware::from_fn_with_state(container.authenticate.clone(), authenticate::require_session));
     let api = sign_in.merge(signed_in).fallback(api_not_found).layer(middleware::from_fn(csrf::same_origin));

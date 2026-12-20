@@ -29,7 +29,7 @@ impl Actor {
 pub struct AuditEntry {
     pub at: i64,
     pub actor: Actor,
-    /// `arm`, `disarm`, `pause`, `resume`, `triggers`, `exit-delay-over`, `intrusion`, `entry-delay-over`, `start`, `stop`.
+    /// `arm`, `disarm`, `pause`, `resume`, `triggers`, `calibrate`, `sound-thresholds`, `exit-delay-over`, `intrusion`, `entry-delay-over`, `start`, `stop`.
     pub action: &'static str,
     pub from_mode: Option<&'static str>,
     pub to_mode: Option<&'static str>,

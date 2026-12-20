@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:30:42Z'
+updated_date: '2026-12-20T01:13:54Z'
 field_updated_at:
-  content: '2026-12-20T00:30:42.228Z'
   status: '2026-12-20T00:30:42.228Z'
   assignee: '2026-12-20T00:30:42.228Z'
+  content: '2026-12-20T01:13:54.192Z'
 labels:
   - detection
 milestone: m-0
@@ -19,6 +19,37 @@ documentation:
   - doc-2
 decisions:
   - decision-7
+modified_files:
+  - Cargo.toml
+  - CHANGELOG.md
+  - sentinela.example.toml
+  - sentinela.schema.json
+  - src/app/commands.rs
+  - src/app/container.rs
+  - src/app/mod.rs
+  - src/app/routes.rs
+  - src/entities/audit/model.rs
+  - src/entities/calibration/
+  - src/entities/camera/model.rs
+  - src/entities/mod.rs
+  - src/entities/sound_threshold/
+  - src/features/calibrate_sound/
+  - src/features/detect_motion/
+  - src/features/detect_sound/
+  - src/features/mod.rs
+  - src/features/set_sound_threshold/
+  - src/features/show_calibration/
+  - src/shared/infra/config/mod.rs
+  - src/shared/infra/config/model.rs
+  - src/shared/infra/media.rs
+  - src/shared/infra/mod.rs
+  - src/shared/infra/notify/command.rs
+  - src/shared/infra/scene.rs
+  - src/shared/lib/loudness.rs
+  - src/shared/lib/mod.rs
+  - src/shared/lib/picture.rs
+  - src/shared/lib/retry.rs
+  - backlog/docs/Исследование-и-решения.md
 priority: high
 type: feature
 ordinal: 4100
@@ -28,6 +59,10 @@ workflow_history:
   - at: '2026-12-20T00:30:42Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-20T01:13:45Z'
+    checked: {ac: [2, 3, 4, 5, 6, 7]}
+  - at: '2026-12-20T01:13:54Z'
+    unchecked: {ac: [3, 4]}
 ---
 
 ## Description
@@ -41,12 +76,12 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 События `Motion` с зоной и площадью, шум света и автоэкспозиции не даёт ложных срабатываний (проверено включением и выключением света)
-- [ ] #2 События `Sound` с уровнем и превышением над фоном, порог из калибровки сохраняется в базе
+- [x] #2 События `Sound` с уровнем и превышением над фоном, порог из калибровки сохраняется в базе
 - [ ] #3 `/calibrate` и кнопка в вебе показывают фон и предложенный порог, я подтверждаю или правлю
 - [ ] #4 Детекция работает только в `ARMING` и `ARMED`
-- [ ] #5 CPU на две камеры замерен и записан в doc-2
-- [ ] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
-- [ ] #7 API калибровки для веба: чтение и изменение порогов, менять может только admin (перенесено из TASK-15 #3)
+- [x] #5 CPU на две камеры замерен и записан в doc-2
+- [x] #6 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [x] #7 API калибровки для веба: чтение и изменение порогов, менять может только admin (перенесено из TASK-15 #3)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,4 +102,21 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 Из TASK-15 (2026-12-20): веб-API ждёт калибровку — добавить маршрут под /api/ (за сессией, менять только admin через session::require_admin) и закрыть часть критерия #3 TASK-15.
+
+Сделано в ветке task-11 (worktree), 2026-12-20.
+
+- Конвейер: go2rtc отдаёт субпоток по RTSP (go2rtc.rtsp_url, по умолчанию хост go2rtc.url и порт 8554), FFmpeg (порт shared/infra/media.rs) даёт серые кадры 320 × 180 по 5 в секунду и звук A-law 8 кГц. Математика — shared/lib/picture.rs (фон, подгонка яркости и контраста прямой, блоки 8 × 8, маски и зоны) и shared/lib/loudness.rs (A-law, dBFS, фон, перцентили), перезапуски — shared/lib/retry.rs.
+- Фичи: detect_motion и detect_sound (действие + job, раз в 2 с читают режим, работают при Mode::guards(): ARMING, ARMED, ENTRY_DELAY, ALARM; в DISARMED FFmpeg не запущен), calibrate_sound, show_calibration, set_sound_threshold. Сущности calibration (таблица calibrations, запрос latest и правило running_until в lib) и sound_threshold (таблица sound_thresholds).
+- Маршруты: GET/POST /local/calibration, PUT /local/calibration/thresholds; GET/POST /api/calibration, PUT /api/calibration/thresholds (менять — только admin). Бот: /calibrate [минуты], /calibrate apply. Итог калибровки уходит уведомлением.
+- Конфиг: [detection] (motion, sound, fps, width, height, pixel_threshold, min_area_percent, frames, light_change_percent, settle_seconds, repeat_seconds, sound_threshold_db, calibration_minutes), у камеры mask и areas, go2rtc.rtsp_url. Схема и пример обновлены.
+- Контракт с TASK-30: src/shared/infra/scene.rs байт в байт, pub mod scene; один SceneChanges в container.rs (let scene). detect_motion подписан: на changed(camera) сбрасывает фон и молчит settle_seconds; сам зовёт changed(), когда поток камеры оборвался и поднимается снова (камера после перезагрузки делает самопроверку поворотом). Связку с ONVIF-поворотом проверит координатор после слияния.
+- Проверено вживую (Mac, локальный go2rtc 1.11.0, обе камеры): события Motion с зоной и площадью («3.3 % of zone living moved»), Sound с уровнем и превышением («−34.5 dBFS, 37.3 dB over the background of −71.9 dBFS»); после /local/disarm детекторы и их FFmpeg остановились за 1 с; калибровка в ARMED и в DISARMED, отказ второй калибровки, границы минут и порога, неизвестная камера, apply suggested, запись в audit; через /api: без сессии 401, viewer читает, PUT и POST viewer — 403, admin — 200.
+- Свет: синтетика (окно прихожей cam-2, ffmpeg: резкое затемнение с переходом в серое и шумом, резкое включение, плавная автоэкспозиция туда и обратно) — 0 ложных Motion за два прохода, движущийся прямоугольник — 1 событие. Первая версия давала 2 ложных из 4: исправлено подгонкой прямой и правилом сдвига яркости 20 %. Живая проверка выключателем света не сделана: нужен владелец, скрипт готов.
+- Находка: Tapo, которую go2rtc вызывает только за звуком (`?audio`), ничего не шлёт — калибровка в DISARMED слышала 0 окон. Звук теперь читается без фильтра дорожек (видео FFmpeg отбрасывает без декодирования).
+- Память: FFmpeg видео без -threads 1 держал 88 МБ, с ним 37 МБ.
+- CPU на две камеры: release на Mac M4 Max — 7,1 % одного ядра (подробно в doc-2), на сервере оценка 15–25 % одного vCPU, замер — после выкладки.
+- Веб-кнопки нет: веб пока только страница /health, интерфейс — TASK-16. API для неё готово (Web в вики).
+- Находка по ходу (отдельный коммит): go2rtc.url проверялся дважды, в validate и validate_web.
+
+Критерии: отмечены #2, #5, #6, #7. Не отмечены: #1 — нет живой проверки выключателем света; #3 — веб-кнопки нет (TASK-16), команда /calibrate в боте не проверена вживую (запуск бота локально с боевым токеном перебил бы long polling сервера); #4 — детекция работает во всех режимах охраны (ARMING, ARMED, ENTRY_DELAY, ALARM), а не только в ARMING и ARMED, как в тексте критерия: нужен ответ владельца.
 <!-- SECTION:NOTES:END -->

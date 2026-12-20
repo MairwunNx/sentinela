@@ -19,6 +19,7 @@ pub struct Config {
     pub arming: Arming,
     pub alarm: Alarm,
     pub recording: Recording,
+    pub detection: Detection,
     pub link: Link,
     pub camera_account: CameraAccount,
     /// Your cameras, as many as you have. A camera that is off or unreachable never holds back the others.
@@ -206,6 +207,72 @@ impl Default for Recording {
     }
 }
 
+/// Motion and sound detection while the home is guarded, on each enabled camera's substream through go2rtc.
+/// Disarmed, nothing is decoded.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Detection {
+    /// Motion detection: FFmpeg decodes the substream into small grey frames, which Sentinela compares with the
+    /// background.
+    pub motion: bool,
+    /// Sound detection: the loudness of the substream's audio against the background.
+    pub sound: bool,
+    /// Frames a second the motion detector compares.
+    #[schemars(range(min = 1, max = 15))]
+    pub fps: u32,
+    /// The width of the grey frames, in pixels.
+    #[schemars(range(min = 64, max = 1280))]
+    pub width: u32,
+    /// The height of the grey frames, in pixels.
+    #[schemars(range(min = 36, max = 720))]
+    pub height: u32,
+    /// How much a pixel's brightness must change, of 255, to count as changed.
+    #[schemars(range(min = 5, max = 128))]
+    pub pixel_threshold: u8,
+    /// The least share of a zone's picture, in percent, that must change for motion.
+    #[schemars(range(min = 0.01, max = 100))]
+    pub min_area_percent: f64,
+    /// Frames in a row the change must last, so a flicker isn't motion.
+    #[schemars(range(min = 1, max = 50))]
+    pub frames: u32,
+    /// A change of more than this share of the picture at once, in percent, is the light or the camera's exposure,
+    /// not motion: the detector takes the new picture as its background.
+    #[schemars(range(min = 5, max = 100))]
+    pub light_change_percent: f64,
+    /// Seconds without motion events after the light changed or the camera turned, while the picture calms down.
+    #[schemars(range(min = 0, max = 60))]
+    pub settle_seconds: u32,
+    /// Seconds between two events of the same zone, or of the same camera's sound, while it goes on.
+    #[schemars(range(min = 1, max = 600))]
+    pub repeat_seconds: u32,
+    /// Decibels a sound must rise over the background, for a camera no calibration has set yet.
+    #[schemars(range(min = 3, max = 60))]
+    pub sound_threshold_db: f64,
+    /// Minutes the calibration listens to the background when the request names none.
+    #[schemars(range(min = 1, max = 240))]
+    pub calibration_minutes: u32,
+}
+
+impl Default for Detection {
+    fn default() -> Self {
+        Self {
+            motion: true,
+            sound: true,
+            fps: 5,
+            width: 320,
+            height: 180,
+            pixel_threshold: 25,
+            min_area_percent: 0.5,
+            frames: 3,
+            light_change_percent: 40.0,
+            settle_seconds: 3,
+            repeat_seconds: 10,
+            sound_threshold_db: 20.0,
+            calibration_minutes: 30,
+        }
+    }
+}
+
 /// The link to your home: the cameras' streams through go2rtc (`[go2rtc]`), their RTSP port, and the router at the
 /// far end of the tunnel. While the home is guarded, silence past `lost_seconds` is an event: one camera matters, every camera
 /// and the router at once means no link or no power at home.
@@ -288,12 +355,30 @@ pub struct CameraConfig {
     /// The zones the camera watches, such as `entry`.
     #[serde(default)]
     pub zones: Vec<String>,
+    /// Parts of the picture the motion detector ignores, such as a window or a TV, each `[left, top, right,
+    /// bottom]` in fractions of the picture from 0 to 1: `[0.6, 0, 1, 0.5]` is the upper right part.
+    #[serde(default)]
+    pub mask: Vec<[f64; 4]>,
+    /// Parts of the picture that belong to one of `zones`, such as the front door to `entry`. The rest of the
+    /// picture belongs to the first zone no area names.
+    #[serde(default)]
+    pub areas: Vec<AreaConfig>,
     /// This camera's own user name, if it differs from `[camera_account]`.
     #[serde(default)]
     pub user: Option<String>,
     /// This camera's own password, if it differs from `[camera_account]`.
     #[serde(default)]
     pub password: Option<Secret>,
+}
+
+/// A part of a camera's picture that belongs to a zone.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AreaConfig {
+    /// One of the camera's `zones`.
+    pub zone: String,
+    /// `[left, top, right, bottom]` in fractions of the picture from 0 to 1.
+    pub rect: [f64; 4],
 }
 
 fn yes() -> bool {
@@ -407,7 +492,9 @@ impl Default for Web {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Go2rtc {
-    /// Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video and no
-    /// snapshots.
+    /// Its API, such as `http://wg:1984` in the stack of `deploy/compose.yaml`. Empty: no live video, no
+    /// snapshots, and no detection.
     pub url: Option<String>,
+    /// Its RTSP server, which the detectors read. Empty: the host of `url` with port 8554.
+    pub rtsp_url: Option<String>,
 }

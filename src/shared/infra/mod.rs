@@ -5,6 +5,7 @@ pub mod events;
 pub mod go2rtc;
 pub mod heartbeat;
 pub mod log;
+pub mod media;
 pub mod metrics;
 pub mod notify;
 pub mod onvif;

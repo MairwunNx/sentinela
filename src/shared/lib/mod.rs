@@ -3,7 +3,10 @@
 pub mod crypto;
 pub mod errors;
 pub mod expand;
+pub mod loudness;
+pub mod picture;
 pub mod rate_limit;
+pub mod retry;
 pub mod secret;
 pub mod sign;
 pub mod text;

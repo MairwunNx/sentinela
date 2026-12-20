@@ -7,14 +7,19 @@ use tokio::sync::mpsc;
 
 use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
-use crate::entities::{alarm_trigger, arming, audit, delivery, event, incident, segment, service_state, session};
+use crate::entities::{
+    alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold,
+};
 use crate::features::{
     advance_mode::AdvanceMode,
     arm::Arm,
     authenticate::Authenticate,
     begin_browser_sign_in::BeginBrowserSignIn,
+    calibrate_sound::CalibrateSound,
     check_link::CheckLink,
     deliver_notification::{DeliverNotification, Route},
+    detect_motion::{DetectMotion, MotionSettings},
+    detect_sound::DetectSound,
     disarm::Disarm,
     finish_browser_sign_in::FinishBrowserSignIn,
     handle_event::HandleEvent,
@@ -28,7 +33,9 @@ use crate::features::{
     send_heartbeat::SendHeartbeat,
     serve_metrics::ServeMetrics,
     set_alarm_triggers::SetAlarmTriggers,
+    set_sound_threshold::SetSoundThreshold,
     show_alarm_triggers::ShowAlarmTriggers,
+    show_calibration::ShowCalibration,
     show_me::ShowMe,
     show_mode::ShowMode,
     sign_in_mini_app::SignInMiniApp,
@@ -46,6 +53,7 @@ use crate::shared::infra::db::{self, Backend, Db};
 use crate::shared::infra::events::{self, EventKind, EventReceiver, EventSender, Source};
 use crate::shared::infra::go2rtc::Go2rtc;
 use crate::shared::infra::heartbeat::Heartbeat;
+use crate::shared::infra::media::Media;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
@@ -108,6 +116,12 @@ pub struct Container {
     pub send_heartbeat: Option<(Arc<SendHeartbeat>, Duration)>,
     /// Only for SQLite with a bucket and `database.snapshot_hours` above 0.
     pub snapshot_database: Option<Arc<SnapshotDatabase>>,
+    /// The detectors, while `[detection]` and go2rtc have them on.
+    pub detect_motion: Option<Arc<DetectMotion>>,
+    pub detect_sound: Option<Arc<DetectSound>>,
+    pub calibrate_sound: Arc<CalibrateSound>,
+    pub show_calibration: Arc<ShowCalibration>,
+    pub set_sound_threshold: Arc<SetSoundThreshold>,
     /// The bus and the sources that feed it, for `app` to start.
     pub bus: Option<(EventSender, EventReceiver)>,
     pub sources: Vec<Box<dyn Source>>,
@@ -123,12 +137,14 @@ impl Container {
             &arming::MIGRATIONS[..],
             &alarm_trigger::MIGRATIONS[..],
             &audit::MIGRATIONS[..],
+            &calibration::MIGRATIONS[..],
             &event::MIGRATIONS[..],
             &delivery::MIGRATIONS[..],
             &incident::MIGRATIONS[..],
             &segment::MIGRATIONS[..],
             &session::MIGRATIONS[..],
             &service_state::MIGRATIONS[..],
+            &sound_threshold::MIGRATIONS[..],
         ]
         .into_iter()
         .flatten()
@@ -246,11 +262,44 @@ impl Container {
         let disarm = Arc::new(Disarm::new(db.clone(), delays.clone(), streams.clone(), metrics.clone()));
         let pause_alerts = Arc::new(PauseAlerts::new(db.clone()));
         let show_mode = Arc::new(ShowMode::new(db.clone()));
+        let detection = &config.detection;
+        let media = config.go2rtc.rtsp_url.as_deref().map(|url| Arc::new(Media::new(url)));
+        let scene = SceneChanges::new();
+        let repeat_ms = i64::from(detection.repeat_seconds) * 1000;
+        let detect_motion = media.clone().filter(|_| detection.motion).map(|media| {
+            let settings = MotionSettings {
+                fps: detection.fps,
+                width: detection.width,
+                height: detection.height,
+                pixel_threshold: detection.pixel_threshold,
+                min_area: detection.min_area_percent / 100.0,
+                frames: detection.frames,
+                light_change: detection.light_change_percent / 100.0,
+                settle_ms: i64::from(detection.settle_seconds) * 1000,
+                repeat_ms,
+            };
+            Arc::new(DetectMotion::new(db.clone(), watched.clone(), media, scene.clone(), bus.clone(), settings))
+        });
+        let detect_sound = media.clone().filter(|_| detection.sound).map(|media| {
+            Arc::new(DetectSound::new(db.clone(), watched.clone(), media, bus.clone(), detection.sound_threshold_db, repeat_ms))
+        });
+        let calibrate_sound = Arc::new(CalibrateSound::new(
+            db.clone(),
+            watched.clone(),
+            media,
+            outbox.clone(),
+            detection.calibration_minutes,
+            detection.sound_threshold_db,
+        ));
+        let set_sound_threshold = Arc::new(SetSoundThreshold::new(db.clone(), &watched));
+        let show_calibration = Arc::new(ShowCalibration::new(db.clone(), &watched, detection.sound_threshold_db));
         let commands = Arc::new(Commands {
             arm: arm.clone(),
             disarm: disarm.clone(),
             pause_alerts: pause_alerts.clone(),
             show_mode: show_mode.clone(),
+            calibrate_sound: calibrate_sound.clone(),
+            set_sound_threshold: set_sound_threshold.clone(),
             signer: signer.clone(),
             senders,
         });
@@ -267,7 +316,6 @@ impl Container {
         };
         let cameras: Vec<Camera> = config.cameras.iter().map(|camera| Camera::from_config(camera, &config.camera_account)).collect();
         let go2rtc = config.go2rtc.url.as_deref().map(|url| Arc::new(Go2rtc::new(url)));
-        let scene = SceneChanges::new();
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -330,6 +378,11 @@ impl Container {
             inbox_sender,
             telegram,
             snapshot_database,
+            show_calibration,
+            detect_motion,
+            detect_sound,
+            calibrate_sound,
+            set_sound_threshold,
             bus: Some((bus, bus_out)),
             sources: vec![Box::new(local_source)],
         })

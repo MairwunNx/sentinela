@@ -332,6 +332,15 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
                 return Err(format!("{at}.zones[{zone_index}]: {zone:?} must be 1–32 lower-case letters, digits, and hyphens"));
             }
         }
+        for (mask_index, rect) in camera.mask.iter().enumerate() {
+            check_rect(rect).map_err(|why| format!("{at}.mask[{mask_index}]: {why}"))?;
+        }
+        for (area_index, area) in camera.areas.iter().enumerate() {
+            check_rect(&area.rect).map_err(|why| format!("{at}.areas[{area_index}].rect: {why}"))?;
+            if !camera.zones.contains(&area.zone) {
+                return Err(format!("{at}.areas[{area_index}].zone: {} isn't one of the camera's zones", area.zone));
+            }
+        }
         camera.ptz = Some(camera.ptz.unwrap_or(camera.profile == CameraProfile::Tapo));
         if camera.onvif_port == Some(0) {
             return Err(format!("{at}.onvif_port: a port from 1 to 65535"));
@@ -460,6 +469,15 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
     {
         return Err("go2rtc.url: must start with http:// or https://".into());
     }
+    go2rtc.rtsp_url = go2rtc.rtsp_url.take().map(|url| url.trim().trim_end_matches('/').to_owned()).filter(|url| !url.is_empty());
+    if let Some(url) = &go2rtc.rtsp_url
+        && !url.starts_with("rtsp://")
+    {
+        return Err("go2rtc.rtsp_url: must start with rtsp://".into());
+    }
+    if go2rtc.rtsp_url.is_none() {
+        go2rtc.rtsp_url = go2rtc.url.as_deref().and_then(rtsp_beside);
+    }
     if go2rtc.url.is_none() && config.cameras.iter().any(|camera| camera.enabled) {
         warnings.push("go2rtc.url: empty, so no stream is pulled while the home is guarded and only the cameras' ports are checked".into());
     }
@@ -540,6 +558,28 @@ fn validate_web(config: &mut Config, warnings: &mut Vec<String>) -> Result<(), S
         warnings.push("web.public_url: unset, so the sign-in in a browser is off: only the Mini App signs in".into());
     }
     Ok(())
+}
+
+/// `[left, top, right, bottom]` within the picture, with some width and height.
+fn check_rect(rect: &[f64; 4]) -> Result<(), String> {
+    if rect.iter().any(|edge| !(0.0..=1.0).contains(edge)) {
+        return Err("each edge is a fraction of the picture from 0 to 1".into());
+    }
+    if rect[0] >= rect[2] || rect[1] >= rect[3] {
+        return Err("left must be less than right, and top less than bottom".into());
+    }
+    Ok(())
+}
+
+/// go2rtc's RTSP server beside its API: the API's host with port 8554.
+fn rtsp_beside(api: &str) -> Option<String> {
+    let rest = api.split_once("://")?.1;
+    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    let host = match authority.rsplit_once(':') {
+        Some((host, port)) if port.bytes().all(|byte| byte.is_ascii_digit()) && !authority.ends_with(']') => host,
+        _ => authority,
+    };
+    (!host.is_empty()).then(|| format!("rtsp://{host}:8554"))
 }
 
 /// The bot's number: the part of its token before the colon.

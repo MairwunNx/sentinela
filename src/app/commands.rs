@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 
 use crate::entities::audit::Actor;
 use crate::entities::session::Role;
-use crate::features::{arm, disarm, pause_alerts, show_mode};
+use crate::features::{arm, calibrate_sound, disarm, pause_alerts, set_sound_threshold, show_mode};
 use crate::shared::infra::notify::{Command, Inbound, Input, Language, Permission, Text};
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::sign::Signer;
@@ -21,6 +21,8 @@ pub struct Commands {
     pub disarm: Arc<disarm::Disarm>,
     pub pause_alerts: Arc<pause_alerts::PauseAlerts>,
     pub show_mode: Arc<show_mode::ShowMode>,
+    pub calibrate_sound: Arc<calibrate_sound::CalibrateSound>,
+    pub set_sound_threshold: Arc<set_sound_threshold::SetSoundThreshold>,
     pub signer: Arc<Signer>,
     pub senders: Senders,
 }
@@ -59,9 +61,9 @@ impl Commands {
         };
         let Some(command) = command else {
             let text = Text::new(
-                "Commands: /arm, /disarm, /mute [minutes], /status.",
-                "Comandos: /arm, /disarm, /mute [minutos], /status.",
-                "Команды: /arm, /disarm, /mute [минуты], /status.",
+                "Commands: /arm, /disarm, /mute [minutes], /status, /calibrate [minutes | apply].",
+                "Comandos: /arm, /disarm, /mute [minutos], /status, /calibrate [minutos | apply].",
+                "Команды: /arm, /disarm, /mute [минуты], /status, /calibrate [минуты | apply].",
             );
             return text.get(language).to_owned();
         };
@@ -80,6 +82,8 @@ impl Commands {
             Command::Disarm => disarm::command(&self.disarm, Actor::Bot, role).await,
             Command::Mute { minutes } => pause_alerts::command(&self.pause_alerts, Actor::Bot, role, minutes).await,
             Command::Status => show_mode::command(&self.show_mode).await,
+            Command::Calibrate { minutes } => calibrate_sound::command(&self.calibrate_sound, Actor::Bot, role, minutes).await,
+            Command::CalibrateApply => set_sound_threshold::command(&self.set_sound_threshold, Actor::Bot, role).await,
             Command::Snapshots | Command::Ack => Ok(Text::new(
                 "Not yet: this comes with the bot.",
                 "Todavía no: llega con el bot.",
@@ -115,5 +119,5 @@ impl Commands {
 
 /// Commands that change something, so only those who control the guard may send them.
 fn changes_the_guard(command: &Command) -> bool {
-    matches!(command, Command::Arm | Command::Disarm | Command::Mute { .. })
+    matches!(command, Command::Arm | Command::Disarm | Command::Mute { .. } | Command::Calibrate { .. } | Command::CalibrateApply)
 }
