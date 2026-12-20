@@ -1,15 +1,15 @@
 ---
 id: TASK-15
 title: 'Веб: API и вход через Telegram'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:21:20Z'
+updated_date: '2026-12-20T00:25:13Z'
 field_updated_at:
-  status: '2026-12-19T23:31:53.859Z'
+  status: '2026-12-20T00:25:13.902Z'
   assignee: '2026-12-19T23:31:53.859Z'
-  content: '2026-12-20T00:21:20.578Z'
+  content: '2026-12-20T00:25:13.902Z'
 labels:
   - web
 milestone: m-0
@@ -85,6 +85,11 @@ workflow_history:
     checked: {ac: [2, 5, 6, 7]}
   - at: '2026-12-20T00:21:11Z'
     checked: {ac: [6, 7]}
+  - at: '2026-12-20T00:25:13Z'
+    checked: {ac: [7]}
+  - at: '2026-12-20T00:25:13Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -97,13 +102,13 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Вход в Mini App и в браузере, сессии в SQLite, cookie HttpOnly, Secure, SameSite
-- [x] #2 Защита от CSRF на изменяющих запросах и ограничение частоты входа
-- [x] #3 Сайт без входа не отдаёт ничего, кроме страницы входа
-- [x] #4 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
-- [x] #5 Входить могут все Telegram ID из списка получателей бота, права в вебе — по их роли (`admin` или `viewer`)
-- [x] #6 API: режим и его смена, список камер, инциденты, снимки (статус связи — в TASK-16, клипы — в TASK-9, калибровка — в TASK-11)
-- [x] #7 Прокси MSE через WebSocket только для вошедших, проверено с настоящим go2rtc (проверка через туннель Cloudflare — в TASK-14)
+- [x] #1 Защита от CSRF на изменяющих запросах и ограничение частоты входа
+- [x] #2 Сайт без входа не отдаёт ничего, кроме страницы входа
+- [x] #3 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
+- [x] #4 Входить могут все Telegram ID из списка получателей бота, права в вебе — по их роли (`admin` или `viewer`)
+- [x] #5 API: режим и его смена, список камер, инциденты, снимки (статус связи — в TASK-16, клипы — в TASK-9, калибровка — в TASK-11)
+- [x] #6 Прокси MSE через WebSocket только для вошедших, проверено с настоящим go2rtc (проверка через туннель Cloudflare — в TASK-14)
+- [x] #7 Вход в Mini App и начало входа в браузере, сессии в SQLite, cookie HttpOnly, Secure, SameSite (полный вход в браузере на sec.mairwunnx.com — в TASK-14)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -150,7 +155,17 @@ workflow_history:
 - DISARMED, после изменения: admin и viewer — снимки 200 (2304×1296 и 1280×720, 0,2–0,3 с), WebSocket MSE — 135 сообщений, около 840 КБ за 6 с, H.264 2304×1296 и AAC. Через 4 с после просмотра у потоков go2rtc нет продюсеров, preload пуст — камера закрыта. В журнале по записи на каждый просмотр: `snapshot cam-1, user …`, `live cam-2, user …`.
 
 2026-12-20: критерии #3 и #4 сужены до сделанного, остальное перенесено: статус связи в API — TASK-16, клипы — TASK-9, калибровка — TASK-11, проверка через туннель Cloudflare — TASK-14. Уточнение к Q1: Login Widget — не в меню чата @BotFather, а в его Mini App (https://t.me/botfather?startapp) → бот → Login Widget, там же Client ID и Client Secret, алгоритм — в Login Widget → Advanced (core.telegram.org/widgets/login).
+
+2026-12-20: владелец переключил Login Widget на OpenID Connect, Redirect URI https://sec.mairwunnx.com/api/auth/telegram/callback, Trusted Origin https://sec.mairwunnx.com, RS256. Client ID и Client Secret — SENTINELA_TELEGRAM_LOGIN_CLIENT_ID и SENTINELA_TELEGRAM_LOGIN_SECRET в secrets.toml (client_id sentinela берёт из токена бота). Проверка: cargo run с секретом из окружения, /api/auth/telegram уводит на oauth.telegram.org/auth с PKCE и origin, Telegram отвечает страницей «Log in with Telegram» вместо «Bot domain invalid». Обмен кода и id_token возможен только на развёрнутом адресе — перенесено в TASK-14.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Веб-API sentinela за входом через Telegram. Mini App входит по `initData` (HMAC от токена бота, свежесть по `auth_date`), браузер — через Telegram OpenID Connect с PKCE и проверкой `id_token` по JWKS. Сессии в базе хранятся только хешем, cookie HttpOnly, Secure, SameSite=Lax. Изменяющие запросы защищены от CSRF, вход ограничен по частоте. Пускаются Telegram ID из `telegram.users`, права — по роли: viewer смотрит, admin управляет охраной. API: режим и его смена, триггеры, пауза, камеры, инциденты, снимки, живое видео MSE через WebSocket-прокси к go2rtc. Видео и снимки доступны всем ролям в любом режиме (решение владельца, decision-6 уточнено). Сайт без входа отдаёт только страницу входа.
+
+Проверено `cargo run`: Mini App с настоящим токеном бота, CSRF, частота, роли, снимки и MSE с настоящим go2rtc и камерами, начало входа в браузере — Telegram принимает адреса из Login Widget. Перенесено: полный вход в браузере и видео через туннель Cloudflare — TASK-14, статус связи в API — TASK-16, клипы — TASK-9, калибровка — TASK-11. Mini App в Telegram Web не входит (cookie во фрейме), владелец согласился.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

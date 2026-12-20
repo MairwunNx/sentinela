@@ -4,9 +4,9 @@ title: Стек в инфраструктуре и сторож сторожа
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:21:10Z'
+updated_date: '2026-12-20T00:25:13Z'
 field_updated_at:
-  content: '2026-12-20T00:21:10.180Z'
+  content: '2026-12-20T00:25:13.767Z'
 labels:
   - infra
 milestone: m-0
@@ -49,6 +49,7 @@ workflow_history:
 - [ ] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры по своим правилам, отдельной проверки стека не нужно
 - [ ] #8 Проверка связи из TASK-8 в стеке видит обе камеры через туннель: TCP 554, свежие кадр и звук (перенесено из TASK-8 #1)
 - [ ] #9 Живое видео через прокси MSE открывается на sec.mairwunnx.com через туннель Cloudflare (перенесено из TASK-15 #4)
+- [ ] #10 Вход в браузере на sec.mairwunnx.com проходит целиком: Telegram возвращает код, sentinela проверяет id_token и выдаёт сессию; TELEGRAM_LOGIN_SECRET из SENTINELA_TELEGRAM_LOGIN_SECRET (перенесено из TASK-15 #1)
 <!-- AC:END -->
 
 ## Implementation Notes
