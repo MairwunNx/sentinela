@@ -57,13 +57,16 @@ triggers = ["person", "contact"]
 buffer_minutes = 15  # 1–240: the main stream's ring buffer
 
 # The link home. While the home is guarded, Sentinela keeps each camera's streams open in go2rtc and checks every
-# check_seconds when each camera last sent a frame and a sound, whether its RTSP port answers, and whether the
-# router answers a ping in the tunnel. A camera silent for lost_seconds is an event of high severity, every camera
-# and the router at once is CRITICAL: no link or no power at home. Disarmed, go2rtc closes the streams.
+# check_seconds when each camera last sent a frame and a sound, and whether its RTSP port answers. A camera silent
+# for lost_seconds is an event of high severity, every camera at once is CRITICAL: no link or no power at home.
+# Disarmed, go2rtc closes the streams.
 [link]
 check_seconds = 10                    # 2–300
 lost_seconds = 30                     # 10–3600, at least two checks
-router = "10.77.0.2"                  # the router's tunnel address. Its firewall must let the ping in. Empty: cameras only
+# The router's tunnel address, pinged on each check too: then the outage of the home needs the router silent as well.
+# Its firewall must let the ping in. Leave it out when you can't add that rule, say, when another tool writes the
+# router's config: the cameras alone tell a silent home.
+# router = "10.77.0.2"
 # heartbeat_url: HEARTBEAT_URL, such as a healthchecks.io check that warns you when the calls stop
 heartbeat_seconds = 60                # 10–3600
 
