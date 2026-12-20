@@ -291,7 +291,7 @@ impl Container {
             show_alarm_triggers: Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone())),
             set_alarm_triggers: Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone())),
             advance_mode: Arc::new(AdvanceMode::new(db.clone(), delays.clone(), metrics.clone(), outbox.clone(), signer.clone())),
-            handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), outbox, signer, default_triggers)),
+            handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), outbox.clone(), signer, default_triggers)),
             report_event: Arc::new(ReportEvent::new(local_inbox)),
             resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone())),
             check_link: (
@@ -304,6 +304,7 @@ impl Container {
                     streams.clone(),
                     board,
                     bus.clone(),
+                    outbox.clone(),
                     metrics.clone(),
                 )),
                 Duration::from_secs(link.check_seconds.into()),

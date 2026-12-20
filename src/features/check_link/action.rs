@@ -7,11 +7,12 @@ use tokio::task::JoinSet;
 use super::db::outages;
 use crate::entities::arming;
 use crate::entities::camera::Camera;
-use crate::entities::link::{self, LinkBoard, LinkState, Notice, OUTAGE_PREFIX, Outage};
+use crate::entities::link::{self, LinkBoard, LinkState, Notice, OUTAGE_PREFIX, Outage, Target};
 use crate::entities::service_state;
 use crate::shared::infra::db::Db;
-use crate::shared::infra::events::{Event, EventKind, EventSender};
+use crate::shared::infra::events::{self, Event, EventKind, EventSender};
 use crate::shared::infra::metrics::Metrics;
+use crate::shared::infra::notify::{Notification, Outbox, Severity, Text};
 use crate::shared::infra::probe;
 use crate::shared::infra::streams::{StreamControl, Traffic};
 use crate::shared::lib::errors::AppError;
@@ -21,7 +22,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// One check of the link: keeps the streams in line with the mode, reads when each camera last sent a frame and a
 /// sound, connects to each camera's RTSP port, and pings the router in the tunnel. While the home is guarded, a
-/// link lost or back goes to the event bus.
+/// link lost or back goes to the event bus and to the people the service notifies.
 pub struct CheckLink {
     db: Db,
     cameras: Vec<Camera>,
@@ -32,6 +33,7 @@ pub struct CheckLink {
     streams: Arc<dyn StreamControl>,
     board: Arc<LinkBoard>,
     bus: EventSender,
+    outbox: Outbox,
     metrics: Arc<Metrics>,
 }
 
@@ -46,14 +48,16 @@ impl CheckLink {
         streams: Arc<dyn StreamControl>,
         board: Arc<LinkBoard>,
         bus: EventSender,
+        outbox: Outbox,
         metrics: Arc<Metrics>,
     ) -> Self {
-        Self { db, cameras, frames, router, lost_ms: lost.as_millis() as i64, streams, board, bus, metrics }
+        Self { db, cameras, frames, router, lost_ms: lost.as_millis() as i64, streams, board, bus, outbox, metrics }
     }
 
     pub async fn run(&self) -> Result<(), AppError> {
         let mut tx = self.db.begin().await?;
-        let guarding = arming::read(&mut tx).await?.mode.guards();
+        let arming = arming::read(&mut tx).await?;
+        let guarding = arming.mode.guards();
         let mut state = self.board.read();
         if !state.restored {
             state.outages = outages::list(&mut tx).await?;
@@ -82,7 +86,9 @@ impl CheckLink {
         state.outages = next;
         self.measure(&state, now);
         self.board.write(state);
+        let paused = arming.pause_until.is_some_and(|until| now < until);
         for notice in notices {
+            self.notify(&notice, paused, now);
             self.announce(notice, now).await;
         }
         Ok(())
@@ -197,6 +203,17 @@ impl CheckLink {
         );
     }
 
+    /// Tells the people about a lost link or its return. A pause mutes a camera and the router, never the whole home:
+    /// a home gone silent may be a burglar who cut the power, and nothing else would tell.
+    fn notify(&self, notice: &Notice, paused: bool, now: i64) {
+        let notification = notification(notice, self.router.is_some(), now);
+        if paused && notice.target != Target::Home {
+            tracing::info!("Notifications are paused: {}", notification.body.en);
+            return;
+        }
+        self.outbox.post(notification);
+    }
+
     async fn announce(&self, notice: Notice, now: i64) {
         if notice.lost {
             tracing::warn!(severity = notice.severity.as_str(), "{}", notice.detail);
@@ -217,4 +234,88 @@ impl CheckLink {
             tracing::error!("The event bus is closed: a link event is lost");
         }
     }
+}
+
+/// The notification of a lost link or of its return. Both share the outage's incident: a channel that can edit
+/// closes the message about the loss.
+fn notification(notice: &Notice, router: bool, now: i64) -> Notification {
+    let gap = span(now - notice.since);
+    let severity = match notice.severity {
+        events::Severity::Info => Severity::Info,
+        events::Severity::High => Severity::Warning,
+        events::Severity::Critical => Severity::Critical,
+    };
+    let (title, body) = match (&notice.target, notice.lost) {
+        (Target::Home, true) => (
+            Text::new("No link to the home", "Sin conexión con la casa", "Нет связи с домом"),
+            if router {
+                Text::new(
+                    format!("Every camera and the router have been silent for {}: the link or the power at home is gone.", gap.en),
+                    format!("Todas las cámaras y el router callan desde hace {}: en casa se cortó la conexión o la luz.", gap.es),
+                    format!("Все камеры и роутер молчат уже {}: дома пропала связь или электричество.", gap.ru),
+                )
+            } else {
+                Text::new(
+                    format!("Every camera has been silent for {}: the link or the power at home is gone.", gap.en),
+                    format!("Todas las cámaras callan desde hace {}: en casa se cortó la conexión o la luz.", gap.es),
+                    format!("Все камеры молчат уже {}: дома пропала связь или электричество.", gap.ru),
+                )
+            },
+        ),
+        (Target::Home, false) => (
+            Text::new("The link to the home is back", "Volvió la conexión con la casa", "Связь с домом вернулась"),
+            Text::new(
+                format!("The cameras answer again after {} of silence.", gap.en),
+                format!("Las cámaras responden de nuevo tras {} de silencio.", gap.es),
+                format!("Камеры снова отвечают после {} тишины.", gap.ru),
+            ),
+        ),
+        (Target::Camera(name), true) => (
+            Text::new(format!("Camera {name} is lost"), format!("Se perdió la cámara {name}"), format!("Камера {name} пропала")),
+            Text::new(
+                format!("Camera {name} has sent nothing for {}.", gap.en),
+                format!("La cámara {name} no envía nada desde hace {}.", gap.es),
+                format!("Камера {name} ничего не присылает уже {}.", gap.ru),
+            ),
+        ),
+        (Target::Camera(name), false) => (
+            Text::new(format!("Camera {name} is back"), format!("Volvió la cámara {name}"), format!("Камера {name} вернулась")),
+            Text::new(
+                format!("Camera {name} answers again after {} of silence.", gap.en),
+                format!("La cámara {name} responde de nuevo tras {} de silencio.", gap.es),
+                format!("Камера {name} снова отвечает после {} тишины.", gap.ru),
+            ),
+        ),
+        (Target::Router, true) => (
+            Text::new("The router is lost", "Se perdió el router", "Роутер пропал"),
+            Text::new(
+                format!("The router hasn't answered in the tunnel for {}.", gap.en),
+                format!("El router no responde en el túnel desde hace {}.", gap.es),
+                format!("Роутер не отвечает в туннеле уже {}.", gap.ru),
+            ),
+        ),
+        (Target::Router, false) => (
+            Text::new("The router is back", "Volvió el router", "Роутер вернулся"),
+            Text::new(
+                format!("The router answers again after {} of silence.", gap.en),
+                format!("El router responde de nuevo tras {} de silencio.", gap.es),
+                format!("Роутер снова отвечает после {} тишины.", gap.ru),
+            ),
+        ),
+    };
+    let mut notification = Notification::new(severity, title, body, now);
+    notification.incident = Some(format!("link:{}:{}", notice.target.key(), notice.since));
+    notification.closes = !notice.lost;
+    notification
+}
+
+/// `45 s`, `3 min 5 s`, `2 h 4 min` in every language.
+fn span(ms: i64) -> Text {
+    let seconds = ms.max(0) / 1000;
+    let say = |s: &str, min: &str, h: &str| match seconds {
+        0..60 => format!("{seconds} {s}"),
+        60..3600 => format!("{} {min} {} {s}", seconds / 60, seconds % 60),
+        _ => format!("{} {h} {} {min}", seconds / 3600, seconds % 3600 / 60),
+    };
+    Text::new(say("s", "min", "h"), say("s", "min", "h"), say("с", "мин", "ч"))
 }

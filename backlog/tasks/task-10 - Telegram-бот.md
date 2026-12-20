@@ -4,9 +4,9 @@ title: Telegram-бот
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:26:49Z'
+updated_date: '2026-12-20T00:04:19Z'
 field_updated_at:
-  content: '2026-12-19T23:26:49.392Z'
+  content: '2026-12-20T00:04:19.072Z'
 labels:
   - telegram
 milestone: m-0
@@ -57,3 +57,9 @@ workflow_history:
 - [ ] #15 Язык: английский, испанский и русский; по умолчанию — из конфига, каждый пользователь выбирает свой командой `/language`, выбор хранится в базе
 - [ ] #16 Команда `/triggers` и кнопки включают и выключают триггеры тревоги (человек, движение, звук, датчик входа), только для `admin`, изменение пишется в журнал
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Найдено при исправлении TASK-8 (2026-12-20): команда arm из канала (src/app/commands.rs → arm::command в src/features/arm/command.rs) вызывает arm.run с confirmed = false, поэтому с выключенной или недоступной камерой бот поставить на охрану не может — получает отказ. Бот должен показать предупреждение с кнопкой «Поставить всё равно», которая повторяет arm с confirmed = true (как ?confirm=true в вебе).
+<!-- SECTION:NOTES:END -->

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-19T23:50:58Z'
+updated_date: '2026-12-20T00:04:10Z'
 field_updated_at:
   status: '2026-12-19T23:31:31.368Z'
   assignee: '2026-12-19T23:31:31.368Z'
-  content: '2026-12-19T23:50:58.468Z'
+  content: '2026-12-20T00:04:10.381Z'
 labels:
   - core
   - network
@@ -126,6 +126,15 @@ workflow_history:
 Не проверено вживую: PUT и DELETE preload в настоящем go2rtc (запуск go2rtc на Маке заблокирован автопроверкой, писать в go2rtc сервера без согласия нельзя), TCP 554 и ping через сам туннель (sentinela ещё не в стеке, ACL роутера не пускает ICMP).
 
 Адрес go2rtc взят из `[go2rtc] url` (та же структура и проверка, что в TASK-15), а не из своего `link.go2rtc_url`: при слиянии веток одна настройка. Без него потоки не открываются, проверяются только порты камер (предупреждение при старте). Проверено повторно на моке: arm — 5 PUT, disarm — 5 DELETE.
+
+Исправление после слияния с TASK-27 (2026-12-20): события Offline и Online из check_link доходили только до handle_event, а тот строит уведомление лишь для вторжения — dead man's switch молчал. Теперь check_link сам отдаёт уведомление в Outbox как шаг своего действия (FAA: побочный эффект через порт, handle_event не трогается, код доставки общий — deliver_notification).
+- Маппинг: high → Warning (в модели Notification нет high, Warning — «камера замолчала»), critical → Critical, возврат — Info с длительностью обрыва. Тексты на en, es, ru, длительность тоже локализована («12 с»).
+- Ключ инцидента link:<цель>:<начало обрыва>, возврат идёт с closes = true: Telegram закрывает сообщение об обрыве, вебхук получает событие close. Notice получил поле since.
+- Пауза глушит потерю камеры и роутера, но не полный обрыв (цель Home) и его возврат: дом, замолчавший целиком, может значить, что вор обесточил квартиру, и других сигналов не будет. Пауза — от ложных тревог детекторов, связь к ним не относится.
+- Вне охраны — только лог, как было (check_link не строит обрывов в DISARMED).
+- Текст полного обрыва без роутера — «Every camera has been silent…», с роутером — «Every camera and the router…».
+- Проверено cargo run (конфиг в scratchpad, check 2 с, lost 10 с, cam-a = 192.0.2.10, cam-b и cam-c — локальные TCP-слушатели, вебхук на локальный приёмник): DISARMED 16 с и после disarm — ни одного POST. ARMED: warning «Camera cam-a is lost», после остановки cam-b и cam-c — critical «No link to the home», после возврата — close/info «The link to the home is back… after 16 s» с тем же ключом. Под паузой 30 мин: потеря и возврат cam-c — только в логе («Notifications are paused»), полный обрыв и возврат — дошли. Второй прогон с language = "ru": «Камера cam-a пропала», «Нет связи с домом / Все камеры молчат уже 12 с…», «Связь с домом вернулась».
+- Telegram в этом прогоне не проверен: бинарник на Маке не смог открыть TCP к api.telegram.org (таймаут connect 11 с и в getUpdates, и в sendMessage), хотя curl из той же оболочки доходит. Похоже на ограничение среды запуска, а не на код — проверить в стеке.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

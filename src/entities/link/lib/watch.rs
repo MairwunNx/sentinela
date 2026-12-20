@@ -8,6 +8,8 @@ use crate::shared::infra::events::Severity;
 pub struct Notice {
     pub target: Target,
     pub lost: bool,
+    /// When the outage began: a lost link and its return share it.
+    pub since: i64,
     pub severity: Severity,
     pub detail: String,
 }
@@ -66,7 +68,7 @@ pub fn follow(state: &LinkState, now: i64, lost_ms: i64) -> (Vec<Outage>, Vec<No
                 Target::Camera(name) => (Severity::High, format!("Camera {name} is lost for {silence}: {why}")),
                 Target::Router => (Severity::High, format!("The router is lost for {silence}: {why}")),
             };
-            notices.push(Notice { target: target.clone(), lost: true, severity, detail });
+            notices.push(Notice { target: target.clone(), lost: true, since, severity, detail });
         }
         outages.push(Outage { target, since, silent });
     }
@@ -80,7 +82,7 @@ pub fn follow(state: &LinkState, now: i64, lost_ms: i64) -> (Vec<Outage>, Vec<No
             Target::Camera(name) => format!("Camera {name} is back after {gap}"),
             Target::Router => format!("The router is back after {gap}"),
         };
-        notices.push(Notice { target: outage.target.clone(), lost: false, severity: Severity::Info, detail });
+        notices.push(Notice { target: outage.target.clone(), lost: false, since: outage.since, severity: Severity::Info, detail });
     }
     (outages, notices)
 }
