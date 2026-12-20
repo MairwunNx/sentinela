@@ -79,7 +79,7 @@ fn keys() -> Vec<Vec<(Text, &'static str)>> {
             (Text::new("🔇 Pause 15 min", "🔇 Pausa 15 min", "🔇 Пауза 15 мин"), "/mute 15"),
             (Text::new("📺 Live", "📺 En directo", "📺 Живое видео"), "/live"),
         ],
-        vec![(Text::new("❓ Help", "❓ Ayuda", "❓ Помощь"), "/help")],
+        vec![(Text::new("🌐 Language", "🌐 Idioma", "🌐 Язык"), "/language"), (Text::new("❓ Help", "❓ Ayuda", "❓ Помощь"), "/help")],
     ]
 }
 

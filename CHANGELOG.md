@@ -32,3 +32,4 @@ Each release takes its notes from its section here.
 - 🔊 **Sound with judgement.** A sound with nobody moving after it is a warning with a 10-second clip with sound, so you hear for yourself whether it was a firecracker. A sound and then motion or a person on any camera within 30 seconds is an intrusion, whatever the alarm triggers say: the entry delay by your door, the alarm elsewhere. An alarm sends a clip of every camera, 20 seconds from just before it began, with the alert's buttons.
 - 🔕 **A pause never mutes a CRITICAL alert.** A pause silences warnings and news, while an alarm, a sound with someone after it, and a home gone silent still ring.
 - 🔄 **A turn shows in place.** An arrow under a picture turns the camera and puts the new picture into the same message, its caption and buttons kept. Arrows sit only under pictures, never under a clip.
+- 🌐 **The language on the keyboard.** The keys under the chat now hold “🌐 Language” next to “❓ Help”.
