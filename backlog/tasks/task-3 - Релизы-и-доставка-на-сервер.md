@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-19T23:32:47Z'
+updated_date: '2026-12-20T00:06:30Z'
 field_updated_at:
   status: '2026-12-19T23:29:25.364Z'
   assignee: '2026-12-19T23:29:25.364Z'
-  content: '2026-12-19T23:32:47.318Z'
+  content: '2026-12-20T00:06:30.503Z'
 labels:
   - ci
   - infra
@@ -40,6 +40,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T23:32:38Z'
     checked: {ac: [1, 3, 5, 6]}
+  - at: '2026-12-20T00:06:30Z'
+    checked: {ac: [4]}
 ---
 
 ## Description
@@ -55,7 +57,7 @@ workflow_history:
 - [x] #1 `release.yml` проверяет формат версии и что тег ещё не выпущен, берёт заметки из CHANGELOG.md или из поля ввода
 - [ ] #2 Образ собирается для amd64 и arm64, пушится в GHCR с версией и меткой `org.opencontainers.image.source`
 - [x] #3 Job `ship` запускает `ship.yml` инфраструктуры и без токена выдаёт предупреждение, а не ошибку
-- [ ] #4 Репозиторий добавлен в `github.toml` инфраструктуры с `FAMILY_ACTIONS_TOKEN`, секрет разослан
+- [x] #4 Репозиторий добавлен в `github.toml` инфраструктуры с `FAMILY_ACTIONS_TOKEN`, секрет разослан
 - [x] #5 `release.yml` запускается руками с полями: `version` (обязательно), `changelog` (пусто — взять раздел `## <version>` из CHANGELOG.md, нет раздела — ошибка) и `ship` (по умолчанию да)
 - [x] #6 Релиз выходит, только если прошёл CI этого коммита. Ожидания перед доставкой, проверки после неё и автоматического отката нет
 <!-- AC:END -->
@@ -78,6 +80,8 @@ workflow_history:
 Проверка (2026-12-20): actionlint 1.7.12 с shellcheck (docker rhysd/actionlint) — единственное замечание «label ubuntu-26.04-arm is unknown»: actionlint отстаёт, метка есть в README actions/runner-images. shellcheck scripts/release-notes.sh — чисто. Сухой прогон шагов check: 0.1.0 и 0.1.0-rc.1 проходят, 0.1 и v0.1.0 отклоняются, git ls-remote на v0.1.0 sentinela — нет тега (exit 2), на coinbeat v0.1.0 — есть (exit 0), Cargo.toml = 0.1.0. Проверка CI через API на реальных коммитах: у прошедших total_count=1, у отменённых (552596c, 5587d83) — 0. Заметки: раздел 0.1.0 берётся из CHANGELOG.md, поле ввода его заменяет, нет раздела и поля или только пробелы — ошибка ::error и exit 1. Сведение индекса — docker buildx imagetools create --dry-run на digest alpine amd64 и arm64: индекс с двумя платформами и аннотациями source и version. Образ linux/arm64 собран локально на Mac (arm64), /health ответил {"status":"ok","version":"0.1.0"}, uname -m = aarch64. amd64 собирает job image в CI. Job ship без токена: предупреждение и exit 0.
 Инфраструктура: MairwunNx/sentinela добавлен в github.toml с FAMILY_ACTIONS_TOKEN, коммит 88da6a7 «Give Sentinela the ship token» в main инфраструктуры, не запушен. Рассылку scripts/secrets.py github заблокировал классификатор авто-режима: она переустанавливает секреты всех репозиториев из github.toml, нужно согласие владельца.
 Не проверено: сам релиз не запускался (выпустил бы версию и задеплоил стек), поэтому пуш в GHCR и вызов ship.yml не доказаны. stacks/sentinela/compose.yaml пока не запускает ghcr.io/mairwunnx/sentinela (это TASK-14), так что ship.yml до TASK-14 упадёт на «doesn't run». Первый пуш создаст пакет GHCR — видимость проверить и сделать публичной, иначе ship.yml (docker manifest inspect без входа) и сервер его не увидят.
+
+2026-12-20: секреты разосланы `scripts/secrets.py github` (с согласия владельца), `gh secret list` показывает FAMILY_ACTIONS_TOKEN в MairwunNx/sentinela. Коммит 88da6a7 с github.toml в инфраструктуре ещё не запушен.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
