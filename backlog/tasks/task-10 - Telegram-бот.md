@@ -4,9 +4,9 @@ title: Telegram-бот
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:16:30Z'
+updated_date: '2026-12-20T00:17:15Z'
 field_updated_at:
-  content: '2026-12-20T00:16:30.123Z'
+  content: '2026-12-20T00:17:15.780Z'
 labels:
   - telegram
 milestone: m-0
@@ -65,4 +65,6 @@ workflow_history:
 
 Отказы команд на языке получателя (ответ владельца «переведи», 2026-12-20): раньше ответ канала смешивал языки — «Не получилось: the guard is off already.». Теперь `Text` и `Language` лежат в `shared/lib/text.rs` (`notify` их реэкспортирует), у `AppError` есть `Refused(Text)` (409) и `Rejected(Text)` (400) — отказ, который читает человек, сразу на en, es, ru. `arming::next` возвращает причину отказа как `Text`, `arm` («нет связи с …: подтвердите…»), `disarm` и `pause_alerts` (лимит паузы) отдают `Refused`/`Rejected`. `app/commands.rs` берёт текст на языке отправителя, HTTP по-прежнему отвечает по-английски. Прочие отказы только на английском канал не пересказывает: отправитель получает «Сейчас это не получится.», причина — в журнале. Телеграм в фичах не появился.
 Проверено cargo run на Маке с токеном бота из secrets.toml, команды — от аккаунта владельца через telegram-mcp в @sentinela_home_bot: язык ru — /disarm в DISARMED → «Не получилось: охрана уже снята.», /mute 5000 → «Не получилось: пауза длится не больше 1440 минут.». Язык es — /disarm → «No se puede: la vigilancia ya está desactivada.», /arm → «Activando: la vigilancia empieza en 19 s.», повторный /arm → «No se puede: la vigilancia ya está activada.», /disarm → «La vigilancia está desactivada.». HTTP: POST /local/disarm — 409 {"error":"the guard is off already"}, pause 5000 — 400.
+
+Отдельный тестовый бот (2026-12-20): владелец решил, что пока не нужен. Когда у стека появится токен бота, запуск на Маке с тем же токеном будет конфликтовать с сервером (long polling) — тогда вернуться к вопросу или останавливать стек на время проверок.
 <!-- SECTION:NOTES:END -->

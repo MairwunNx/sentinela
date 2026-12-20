@@ -4,9 +4,9 @@ title: Стек в инфраструктуре и сторож сторожа
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T22:04:08Z'
+updated_date: '2026-12-20T00:17:15Z'
 field_updated_at:
-  content: '2026-12-19T22:04:08.257Z'
+  content: '2026-12-20T00:17:15.918Z'
 labels:
   - infra
 milestone: m-0
@@ -48,3 +48,9 @@ workflow_history:
 - [ ] #6 Строка в таблице стеков README и CLAUDE.md инфраструктуры, карточка на странице ops
 - [ ] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры по своим правилам, отдельной проверки стека не нужно
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Heartbeat (2026-12-20): владелец согласен. URL проверки (healthchecks.io или похожий) он заведёт сам как SENTINELA_HEARTBEAT_URL в <infra>/secrets.toml. Эта задача передаёт его в стек как HEARTBEAT_URL (deploy/compose.yaml уже читает HEARTBEAT_URL).
+<!-- SECTION:NOTES:END -->

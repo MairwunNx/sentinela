@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:14:42Z'
+updated_date: '2026-12-20T00:17:15Z'
 field_updated_at:
   status: '2026-12-19T23:31:53.859Z'
   assignee: '2026-12-19T23:31:53.859Z'
-  content: '2026-12-20T00:14:42.718Z'
+  content: '2026-12-20T00:17:15.628Z'
 labels:
   - web
 milestone: m-0
@@ -157,6 +157,10 @@ Asked 2026-12-19T23:44:40Z by @claude
 
 > Вход в браузере: в @BotFather → @sentinela_home_bot → Bot Settings → Login Widget добавить разрешённые URL https://sec.mairwunnx.com и https://sec.mairwunnx.com/api/auth/telegram/callback (алгоритм — RS256), а показанный Client Secret положить в <infra>/secrets.toml как SENTINELA_TELEGRAM_LOGIN_SECRET (в стек — переменная TELEGRAM_LOGIN_SECRET). Варианты: а) сделать сейчас (рекомендую: без этого вход в браузере не проверить и критерий #1 не закрыть), б) пока только Mini App.
 
+Answered 2026-12-20T00:17:15Z by @MairwunNx
+
+> а) — сейчас. Владелец сам добавляет в @BotFather → Login Widget разрешённые URL и кладёт Client Secret в <infra>/secrets.toml как SENTINELA_TELEGRAM_LOGIN_SECRET. Агенты в BotFather ничего не меняют. Обмен кода и проверку id_token проверить, когда секрет появится.
+
 ### Q2
 
 Asked 2026-12-19T23:44:41Z by @claude
@@ -172,4 +176,8 @@ Answered 2026-12-20T00:14:42Z by @MairwunNx
 Asked 2026-12-19T23:44:41Z by @claude
 
 > Mini App в Telegram Web (web.telegram.org) открывается во фрейме, браузер не хранит там cookie сессии — вход работает только в приложениях Telegram. Варианты: а) так и оставить, страница входа объясняет (рекомендую), б) для Mini App отдавать токен в ответе и слать его заголовком Authorization — работает и в Telegram Web, но токен становится доступен скриптам страницы.
+
+Answered 2026-12-20T00:17:15Z by @MairwunNx
+
+> а) — так и оставить: вход только из приложений Telegram, страница входа объясняет.
 <!-- SECTION:QUESTIONS:END -->
