@@ -24,11 +24,18 @@ pub struct HandleEvent {
     delays: Delays,
     metrics: Arc<Metrics>,
     outbox: Outbox,
-    signer: Arc<Signer>,
+    buttons: Buttons,
     /// The config's alarm triggers, while nobody chose others.
     default_triggers: Vec<EventKind>,
     /// Where the first alert of an intrusion takes its picture: go2rtc, the cameras, and the folder for the files.
     pictures: Option<Pictures>,
+}
+
+/// What an alert's buttons need: the key that signs them, and the cameras that turn, whose arrows go under an alert
+/// they saw.
+pub struct Buttons {
+    pub signer: Arc<Signer>,
+    pub turning: Vec<String>,
 }
 
 /// What an alert's picture needs.
@@ -57,11 +64,11 @@ impl HandleEvent {
         delays: Delays,
         metrics: Arc<Metrics>,
         outbox: Outbox,
-        signer: Arc<Signer>,
+        buttons: Buttons,
         default_triggers: Vec<EventKind>,
         pictures: Option<Pictures>,
     ) -> Self {
-        Self { db, delays, metrics, outbox, signer, default_triggers, pictures }
+        Self { db, delays, metrics, outbox, buttons, default_triggers, pictures }
     }
 
     pub async fn run(&self, event: Event) -> Result<(), AppError> {
@@ -126,7 +133,14 @@ impl HandleEvent {
         let started = self.intrusion_start().await?.unwrap_or(to.since);
         let mut notification = Notification::new(severity, title, body, now);
         notification.incident = Some(arming::incident_key(started));
-        notification.actions = arming::intrusion_buttons(&self.signer, now, started, to.mode == Mode::Alarm);
+        notification.actions = arming::intrusion_buttons(
+            &self.buttons.signer,
+            now,
+            started,
+            to.mode == Mode::Alarm,
+            to.trigger.as_deref(),
+            &self.buttons.turning,
+        );
         // The first alert carries a picture: the still the source took, such as the people the person detector framed,
         // or else the camera's frame. Its wait never holds up the next event.
         if let (Some(path), true) = (&event.picture, from.is_some()) {

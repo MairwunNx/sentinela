@@ -17,11 +17,13 @@ pub struct AdvanceMode {
     metrics: Arc<Metrics>,
     outbox: Outbox,
     signer: Arc<Signer>,
+    /// The cameras that turn: their arrows go under an alarm they saw.
+    turning: Vec<String>,
 }
 
 impl AdvanceMode {
-    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, outbox: Outbox, signer: Arc<Signer>) -> Self {
-        Self { db, delays, metrics, outbox, signer }
+    pub fn new(db: Db, delays: Delays, metrics: Arc<Metrics>, outbox: Outbox, signer: Arc<Signer>, turning: Vec<String>) -> Self {
+        Self { db, delays, metrics, outbox, signer, turning }
     }
 
     pub async fn run(&self) -> Result<Option<ArmingState>, AppError> {
@@ -85,7 +87,7 @@ impl AdvanceMode {
                 );
                 // The entry delay's alert turns into the alarm: the same incident.
                 notification.incident = Some(arming::incident_key(from.since));
-                notification.actions = arming::intrusion_buttons(&self.signer, now, from.since, true);
+                notification.actions = arming::intrusion_buttons(&self.signer, now, from.since, true, to.trigger.as_deref(), &self.turning);
                 notification
             }
             _ => return Ok(Some(to)),

@@ -65,8 +65,8 @@ pub enum Command {
     },
     /// A siren to set as this chat's notification sound.
     Tone,
+    /// The web app inside Telegram, on the live video.
     Live,
-    Archive,
 }
 
 impl Command {
@@ -114,7 +114,6 @@ impl Command {
             }),
             "tone" => Some(Self::Tone),
             "live" => Some(Self::Live),
-            "archive" => Some(Self::Archive),
             _ => None,
         }
     }

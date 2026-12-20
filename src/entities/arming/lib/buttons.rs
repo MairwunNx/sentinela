@@ -7,8 +7,9 @@ const VALID_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// The buttons under the alert of the intrusion that began at `since`: disarm, because it's you, a pause of 15
 /// minutes, the snapshots, and for an alarm “I've got it”, which stops its repeat. Disarm and the pause name the
-/// intrusion, so they do nothing once it is over.
-pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool) -> Vec<Action> {
+/// intrusion, so they do nothing once it is over. When the camera of `trigger` turns (it is in `turning`), its arrows
+/// follow.
+pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool, trigger: Option<&str>, turning: &[String]) -> Vec<Action> {
     let expires = (now + VALID_MS) / 1000;
     let mut buttons = vec![
         Action {
@@ -33,6 +34,16 @@ pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool) -> 
             label: Text::new("👌 Got it", "👌 Recibido", "👌 Принял"),
             token: signer.sign(&format!("ack-{since}"), expires),
         });
+    }
+    let camera = trigger.and_then(|trigger| trigger.split('/').next()).filter(|camera| turning.iter().any(|name| name == camera));
+    if let Some(camera) = camera {
+        for (arrow, direction) in [("⬅️", "left"), ("⬆️", "up"), ("⬇️", "down"), ("➡️", "right")] {
+            buttons.push(Action {
+                kind: ActionKind::Turn,
+                label: Text::same(arrow),
+                token: signer.sign(&format!("turn-{camera}-{direction}"), expires),
+            });
+        }
     }
     buttons
 }

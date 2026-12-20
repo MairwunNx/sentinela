@@ -21,7 +21,9 @@ use frankenstein::{Error, ParseMode};
 use tokio::sync::{mpsc, oneshot};
 
 use super::command::{Attachment, AttachmentKind, Button, Inbound, Input, Part, Reply};
-use super::model::{Capabilities, Language, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending, Severity, Text};
+use super::model::{
+    ActionKind, Capabilities, Language, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending, Severity, Text,
+};
 use crate::shared::lib::crypto::random_token;
 
 /// Telegram's limits: a photo up to 10 MB, any other file up to 50 MB, a caption up to 1024 characters.
@@ -481,11 +483,17 @@ fn keyboard(to: &Recipient, notification: &Notification) -> Option<InlineKeyboar
     if notification.actions.is_empty() {
         return None;
     }
-    let rows = notification
-        .actions
-        .iter()
-        .map(|action| vec![InlineKeyboardButton::builder().text(action.label.get(to.language)).callback_data(action.token.clone()).build()])
-        .collect();
+    // One button a row, but the arrows of a turn share theirs.
+    let mut rows: Vec<Vec<InlineKeyboardButton>> = Vec::new();
+    let mut previous = None;
+    for action in &notification.actions {
+        let button = InlineKeyboardButton::builder().text(action.label.get(to.language)).callback_data(action.token.clone()).build();
+        match rows.last_mut() {
+            Some(row) if action.kind == ActionKind::Turn && previous == Some(ActionKind::Turn) => row.push(button),
+            _ => rows.push(vec![button]),
+        }
+        previous = Some(action.kind);
+    }
     Some(InlineKeyboardMarkup::builder().inline_keyboard(rows).build())
 }
 

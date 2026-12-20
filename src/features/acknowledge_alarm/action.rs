@@ -15,6 +15,8 @@ pub struct AcknowledgeAlarm {
     db: Db,
     outbox: Outbox,
     signer: Arc<Signer>,
+    /// The cameras that turn: their arrows stay under the alarm they saw.
+    turning: Vec<String>,
 }
 
 /// What the press did.
@@ -26,8 +28,8 @@ pub enum Acknowledged {
 }
 
 impl AcknowledgeAlarm {
-    pub fn new(db: Db, outbox: Outbox, signer: Arc<Signer>) -> Self {
-        Self { db, outbox, signer }
+    pub fn new(db: Db, outbox: Outbox, signer: Arc<Signer>, turning: Vec<String>) -> Self {
+        Self { db, outbox, signer, turning }
     }
 
     /// `since` names the alarm: when its intrusion began. `name` is how others read who pressed.
@@ -78,7 +80,7 @@ impl AcknowledgeAlarm {
             now,
         );
         notification.incident = Some(arming::incident_key(since));
-        notification.actions = arming::intrusion_buttons(&self.signer, now, since, false);
+        notification.actions = arming::intrusion_buttons(&self.signer, now, since, false, state.trigger.as_deref(), &self.turning);
         self.outbox.post(notification);
         Ok(Acknowledged::Now)
     }

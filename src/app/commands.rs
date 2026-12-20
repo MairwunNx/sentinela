@@ -53,7 +53,6 @@ pub fn menu() -> Vec<(&'static str, &'static str, Text)> {
             ),
         ),
         ("live", "📺", Text::new("live video in the app", "vídeo en directo en la app", "живое видео в приложении")),
-        ("archive", "🗂", Text::new("the recordings in the app", "las grabaciones en la app", "архив записей в приложении")),
         (
             "mute",
             "🔇",
@@ -148,7 +147,7 @@ pub struct Commands {
     pub signer: Arc<Signer>,
     /// The enabled cameras, for `/snap` and `/clip`.
     pub cameras: Vec<CameraButtons>,
-    /// `web.public_url`: `/live` and `/archive` open the web app there.
+    /// `web.public_url`: `/live` opens the web app there, on the live video.
     pub web_url: Option<String>,
     /// `detection.calibration_minutes`, for the button under `/calibrate`.
     pub calibration_minutes: u32,
@@ -313,13 +312,12 @@ impl Commands {
                     file,
                 )))
             }
-            Command::Live => Ok(self.open("live", Text::new("📺 Live video", "📺 Vídeo en directo", "📺 Живое видео"))),
-            Command::Archive => Ok(self.open("archive", Text::new("🗂 Recordings", "🗂 Grabaciones", "🗂 Архив записей"))),
+            Command::Live => Ok(self.open(Text::new("📺 Live video", "📺 Vídeo en directo", "📺 Живое видео"))),
         }
     }
 
     /// A button that opens the web app at `path` inside the chat.
-    fn open(&self, path: &str, label: Text) -> Answer {
+    fn open(&self, label: Text) -> Answer {
         let Some(url) = &self.web_url else {
             return Answer::text(Text::new(
                 "The web app has no address yet: set web.public_url.",
@@ -328,7 +326,7 @@ impl Commands {
             ));
         };
         let text = Text::new("Opens in Telegram:", "Se abre en Telegram:", "Откроется в Telegram:");
-        Answer::part(Part::text(text).with_buttons(vec![vec![Button::Open { label, url: format!("{url}/{path}") }]]))
+        Answer::part(Part::text(text).with_buttons(vec![vec![Button::Open { label, url: format!("{url}/") }]]))
     }
 }
 

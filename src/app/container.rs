@@ -28,7 +28,7 @@ use crate::features::{
     disarm::Disarm,
     export_clip::ExportClip,
     finish_browser_sign_in::FinishBrowserSignIn,
-    handle_event::{HandleEvent, Pictures},
+    handle_event::{Buttons, HandleEvent, Pictures},
     health::CheckHealth,
     keep_signing_key::KeepSigningKey,
     list_cameras::ListCameras,
@@ -195,6 +195,7 @@ impl Container {
             .filter(|camera| camera.enabled)
             .map(|camera| Camera::from_config(camera, &config.camera_account))
             .collect();
+        let turning: Vec<String> = watched.iter().filter(|camera| camera.ptz).map(|camera| camera.name.clone()).collect();
         let link = &config.link;
         let stream_names = watched.iter().flat_map(|camera| camera.streams.clone()).collect();
         let streams: Arc<dyn StreamControl> = match &config.go2rtc.url {
@@ -413,7 +414,7 @@ impl Container {
             recognize_sender: Arc::new(RecognizeSender::new(db.clone(), users.clone(), notify.language, outbox.clone())),
             choose_language: choose_language.clone(),
             list_recipients: list_recipients.clone(),
-            acknowledge_alarm: Arc::new(AcknowledgeAlarm::new(db.clone(), outbox.clone(), signer.clone())),
+            acknowledge_alarm: Arc::new(AcknowledgeAlarm::new(db.clone(), outbox.clone(), signer.clone(), turning.clone())),
             arm: arm.clone(),
             disarm: disarm.clone(),
             pause_alerts: pause_alerts.clone(),
@@ -478,13 +479,20 @@ impl Container {
             show_mode,
             show_alarm_triggers,
             set_alarm_triggers,
-            advance_mode: Arc::new(AdvanceMode::new(db.clone(), delays.clone(), metrics.clone(), outbox.clone(), signer.clone())),
+            advance_mode: Arc::new(AdvanceMode::new(
+                db.clone(),
+                delays.clone(),
+                metrics.clone(),
+                outbox.clone(),
+                signer.clone(),
+                turning.clone(),
+            )),
             handle_event: Arc::new(HandleEvent::new(
                 db.clone(),
                 delays,
                 metrics.clone(),
                 outbox.clone(),
-                signer,
+                Buttons { signer, turning },
                 default_triggers,
                 pictures,
             )),

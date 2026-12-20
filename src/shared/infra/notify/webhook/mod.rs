@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::model::{Capabilities, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending};
+use super::model::{ActionKind, Capabilities, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending};
 
 pub struct Webhook {
     name: String,
@@ -37,6 +37,7 @@ impl Webhook {
         let actions: Vec<Value> = notification
             .actions
             .iter()
+            .filter(|action| action.kind != ActionKind::Turn)
             .map(|action| {
                 json!({
                     "action": action.kind.as_str(),
