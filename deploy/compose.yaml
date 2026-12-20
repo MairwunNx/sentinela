@@ -107,7 +107,8 @@ services:
     # Built from this repository: docker compose build.
     build: ..
     restart: unless-stopped
-    mem_limit: 256m
+    # The person detector's model takes 100–150 MB and an FFmpeg of 30–50 MB for each camera it looks at.
+    mem_limit: 512m
     # In wg's namespace too: it reaches go2rtc's API on localhost, and the cameras' RTSP ports and the router
     # through the tunnel for the link check.
     network_mode: service:wg
