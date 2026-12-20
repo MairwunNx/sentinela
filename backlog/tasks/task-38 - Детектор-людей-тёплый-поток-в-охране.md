@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-20T20:41:31Z'
-updated_date: '2026-12-20T20:50:31Z'
+updated_date: '2026-12-20T21:24:48Z'
 field_updated_at:
   status: '2026-12-20T20:50:31.291Z'
-  content: '2026-12-20T20:50:31.291Z'
+  content: '2026-12-20T21:24:48.720Z'
 labels:
   - detection
 milestone: m-0
@@ -68,6 +68,8 @@ TASK-35 показала: от входа в кадр до события Person
 - Снятие охраны: «Not guarded: the person detector closes its streams», через 5 с ни одного FFmpeg. kill цветного FFmpeg hallway: «The substream ended», через 1 с поток открыт снова.
 - Замер CPU и RAM на сервере — после релиза, с согласия владельца.
 - faa-review: импорты только вниз (entities, shared), действие одно, новых зависимостей нет — замечаний нет.
+
+2026-12-20, сервер, 0.1.0-alpha.4, 21:21–21:24 UTC (охрана 3 минуты, триггеры только contact, пороги звука 60, пауза, потом всё вернули из конфига): потоки открылись при ARMING, закрылись при снятии. Движение → Person: terrace 0,9 и 0,75 с, hallway 3,6 с (одновременно смотрела terrace, детектор один на двоих). Sentinela 1,0–1,33 ядра и 349–466 МиБ из 768 при людях в обеих камерах — как пик TASK-35. mean_ms 243 (terrace) и 374 (hallway). Охрана без движения не замерена: люди в кадре всё время.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
