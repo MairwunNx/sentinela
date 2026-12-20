@@ -131,15 +131,15 @@ impl FollowIncidents {
             Text::new("A sound, nobody moved", "Un ruido, nadie se movió", "Звук без движения"),
             Text::new(
                 format!(
-                    "{camera} heard a sound at {}, and no camera saw motion within {seconds} s. Listen to the clip: a firecracker, or something at home?",
+                    "{camera} heard a sound at {}, and no camera saw motion within {seconds} s. Listen to the clip and judge whether it matters.",
                     clock(heard)
                 ),
                 format!(
-                    "{camera} oyó un ruido a las {}, y ninguna cámara vio movimiento en {seconds} s. Escucha el clip: ¿un petardo o algo en casa?",
+                    "{camera} oyó un ruido a las {}, y ninguna cámara vio movimiento en {seconds} s. Escucha el clip y decide si importa.",
                     clock(heard)
                 ),
                 format!(
-                    "{camera} услышала звук в {}, и за {seconds} с ни одна камера не увидела движения. Послушайте клип: петарда или что-то дома?",
+                    "{camera} услышала звук в {}, а за {seconds} с ни одна камера не увидела движения. Послушайте клип и решите, стоит ли беспокоиться.",
                     clock(heard)
                 ),
             ),
