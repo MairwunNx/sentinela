@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use frankenstein::AsyncTelegramApi;
 use frankenstein::client_reqwest::Bot;
-use frankenstein::input_media::{InputMediaPhoto, MediaGroupInputMedia};
+use frankenstein::input_media::{InputMedia, InputMediaPhoto, MediaGroupInputMedia};
 use frankenstein::methods::{
-    AnswerCallbackQueryParams, EditMessageCaptionParams, EditMessageTextParams, GetUpdatesParams, SendAudioParams, SendMediaGroupParams,
-    SendMessageParams, SendPhotoParams, SendVideoParams, SetChatMenuButtonParams, SetMyCommandsParams,
+    AnswerCallbackQueryParams, EditMessageCaptionParams, EditMessageMediaParams, EditMessageTextParams, GetUpdatesParams, SendAudioParams,
+    SendMediaGroupParams, SendMessageParams, SendPhotoParams, SendVideoParams, SetChatMenuButtonParams, SetMyCommandsParams,
 };
 use frankenstein::types::{
     AllowedUpdate, BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MaybeInaccessibleMessage, MenuButton,
-    MenuButtonWebApp, ReplyKeyboardMarkup, ReplyMarkup, WebAppInfo,
+    MenuButtonWebApp, MessageEntity, ReplyKeyboardMarkup, ReplyMarkup, WebAppInfo,
 };
 use frankenstein::updates::{Update, UpdateContent};
 use frankenstein::{Error, ParseMode};
@@ -138,8 +138,22 @@ impl Telegram {
                 let telegram = self.clone();
                 let id = query.id.clone();
                 let pressed = match &query.message {
-                    Some(MaybeInaccessibleMessage::Message(message)) => Some((message.chat.id, message.message_id)),
-                    Some(MaybeInaccessibleMessage::InaccessibleMessage(message)) => Some((message.chat.id, message.message_id)),
+                    Some(MaybeInaccessibleMessage::Message(message)) => Some(Pressed {
+                        chat: message.chat.id,
+                        message_id: message.message_id,
+                        photo: message.photo.is_some(),
+                        caption: message.caption.clone(),
+                        caption_entities: message.caption_entities.clone(),
+                        markup: message.reply_markup.as_deref().cloned(),
+                    }),
+                    Some(MaybeInaccessibleMessage::InaccessibleMessage(message)) => Some(Pressed {
+                        chat: message.chat.id,
+                        message_id: message.message_id,
+                        photo: false,
+                        caption: None,
+                        caption_entities: None,
+                        markup: None,
+                    }),
                     None => None,
                 };
                 tokio::spawn(async move {
@@ -152,8 +166,9 @@ impl Telegram {
     }
 
     /// A short answer with nothing else shows as a toast. An answer that edits rewrites the pressed message with
-    /// its first part, and the rest comes as new messages.
-    async fn answer_press(&self, id: String, pressed: Option<(i64, i32)>, reply: Reply) {
+    /// its first part, and the rest comes as new messages. A picture under a picture, such as a camera that turned,
+    /// takes its place and keeps the message's caption and buttons.
+    async fn answer_press(&self, id: String, pressed: Option<Pressed>, reply: Reply) {
         let Reply { answer, language } = reply;
         let mut parts = answer.parts.iter();
         let only = match answer.parts.as_slice() {
@@ -171,8 +186,21 @@ impl Telegram {
         if toast.is_some() {
             return;
         }
-        let Some((chat, message_id)) = pressed else { return };
+        let Some(pressed) = pressed else { return };
+        let (chat, message_id) = (pressed.chat, pressed.message_id);
         if answer.edit
+            && pressed.photo
+            && let Some(Part { files, .. }) = answer.parts.first()
+            && let [file] = files.as_slice()
+            && file.kind == AttachmentKind::Photo
+        {
+            match self.replace_photo(&pressed, file).await {
+                Ok(()) => {
+                    parts.next();
+                }
+                Err(error) => tracing::warn!("Telegram: can't replace the picture, sending a new one: {}", describe(&error)),
+            }
+        } else if answer.edit
             && let Some(first) = answer.parts.first().filter(|part| part.files.is_empty())
         {
             parts.next();
@@ -191,6 +219,31 @@ impl Telegram {
         for part in parts {
             self.send_part(chat, part, language).await;
         }
+    }
+
+    /// Puts a new photo into the pressed message, with the caption and the buttons it had.
+    async fn replace_photo(&self, pressed: &Pressed, file: &Attachment) -> Result<(), Error> {
+        let path = match self.stage(file).await {
+            Ok(path) => path,
+            Err(error) => {
+                tracing::warn!("Telegram: can't stage {}: {error}", file.name);
+                return Ok(());
+            }
+        };
+        let photo = InputMediaPhoto::builder()
+            .media(path.clone())
+            .maybe_caption(pressed.caption.clone())
+            .maybe_caption_entities(pressed.caption_entities.clone())
+            .build();
+        let params = EditMessageMediaParams::builder()
+            .chat_id(pressed.chat)
+            .message_id(pressed.message_id)
+            .media(InputMedia::Photo(photo))
+            .maybe_reply_markup(pressed.markup.clone())
+            .build();
+        let done = self.bot.edit_message_media(&params).await.map(|_| ());
+        forget(&path).await;
+        done
     }
 
     /// One part of an answer: a photo, a clip, or a sound with the text as its caption, an album of photos with the
@@ -292,6 +345,16 @@ impl Telegram {
         tokio::fs::write(&path, &file.bytes).await.map_err(|error| error.to_string())?;
         Ok(path)
     }
+}
+
+/// The message a button sat under, as the press brings it.
+struct Pressed {
+    chat: i64,
+    message_id: i32,
+    photo: bool,
+    caption: Option<String>,
+    caption_entities: Option<Vec<MessageEntity>>,
+    markup: Option<InlineKeyboardMarkup>,
 }
 
 /// Deletes a staged file and its folder.

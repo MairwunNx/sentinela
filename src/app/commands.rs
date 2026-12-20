@@ -286,7 +286,8 @@ impl Commands {
                     _ => Direction::Down,
                 };
                 self.turn_camera.run(actor, role, from.id, &camera, Turn::Step(direction)).await?;
-                take_snapshot::command(&self.take_snapshot, actor, from.id, &self.cameras, Some(&camera)).await
+                // The new picture takes the place of the one the arrows sit under.
+                take_snapshot::command(&self.take_snapshot, actor, from.id, &self.cameras, Some(&camera)).await.map(Answer::editing)
             }
             Command::Ack { since } => acknowledge_alarm::command(&self.acknowledge_alarm, actor, from.id, &from.name, since).await,
             Command::CalibrationView => show_calibration::command(&self.show_calibration, self.calibration_minutes).await,
