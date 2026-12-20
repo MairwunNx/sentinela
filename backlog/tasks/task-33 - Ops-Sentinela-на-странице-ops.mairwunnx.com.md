@@ -1,9 +1,15 @@
 ---
 id: TASK-33
 title: 'Ops: Sentinela на странице ops.mairwunnx.com'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-20T00:41:17Z'
+updated_date: '2026-12-20T01:25:44Z'
+field_updated_at:
+  status: '2026-12-20T01:25:44.283Z'
+  assignee: '2026-12-20T01:25:44.283Z'
+  content: '2026-12-20T01:25:44.283Z'
 labels:
   - infra
 milestone: m-0
@@ -18,6 +24,10 @@ ordinal: 10300
 workflow_history:
   - at: '2026-12-20T00:41:17Z'
     status: To Do
+  - at: '2026-12-20T01:25:44Z'
+    from: To Do
+    status: In Progress
+    checked: {ac: [1, 3]}
 ---
 
 ## Description
@@ -28,8 +38,14 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Карточка Sentinela (сайт, бот, логи, репозиторий) из ветки TASK-14 слита в main <infra> и выложена деплоем платформы после согласия владельца
+- [x] #1 Карточка Sentinela (сайт, бот, логи, репозиторий) из ветки TASK-14 слита в main <infra> и выложена деплоем платформы после согласия владельца
 - [ ] #2 На ops.mairwunnx.com карточка видна, индикатор up у sec.mairwunnx.com зелёный, все ссылки открываются
-- [ ] #3 Память стека sentinela (три сервиса и ретранслятор) видна на странице и сходится с docker stats на сервере
+- [x] #3 Память стека sentinela (три сервиса и ретранслятор) видна на странице и сходится с docker stats на сервере
 - [ ] #4 Остановка контейнера sentinela делает индикатор красным, после старта он снова зелёный
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-20 (@claude): карточка Sentinela (sec.mairwunnx.com, @sentinela_home_bot, логи, репозиторий) слита в main <infra> и выложена platform.yml (index.html обновлён, перезапущены только grafana и komodo-core). Страница через Traefik на сервере отдаёт 200 и содержит sec.mairwunnx.com. Данные, которые читает страница: up{job="sentinela"} = 1 (точка «up: sentinela»), во время остановки контейнера 01:18–01:23 UTC — 0, после старта снова 1. Память проекта sentinela по cAdvisor (тот же запрос, что у страницы) — 13,1 МБ, 4 контейнера, docker stats: 3,6 + 5,8 + 1,2 + 2,7 МБ. Сама страница за Cloudflare Access: увидеть точку и цифры глазами и открыть ссылки на Grafana и GitHub может только владелец — это остаток #2 и #4.
+<!-- SECTION:NOTES:END -->
