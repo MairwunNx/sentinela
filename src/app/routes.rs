@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::features::{
     arm, authenticate, begin_browser_sign_in, disarm, finish_browser_sign_in, health, list_cameras, list_incidents, pause_alerts,
     report_event, serve_metrics, set_alarm_triggers, show_alarm_triggers, show_me, show_mode, sign_in_mini_app, sign_out, take_snapshot,
-    watch_live,
+    turn_camera, watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -54,6 +54,7 @@ pub fn router(container: &Container) -> Router {
         .route("/cameras", get(list_cameras::handle).with_state(container.list_cameras.clone()))
         .route("/cameras/{name}/snapshot", get(take_snapshot::handle).with_state(container.take_snapshot.clone()))
         .route("/cameras/{name}/live", get(watch_live::handle).with_state(container.watch_live.clone()))
+        .route("/cameras/{name}/turn/{how}", post(turn_camera::handle).with_state(container.turn_camera.clone()))
         .route("/incidents", get(list_incidents::handle).with_state(container.list_incidents.clone()))
         .route_layer(middleware::from_fn(csrf::require_token))
         .route_layer(middleware::from_fn_with_state(container.authenticate.clone(), authenticate::require_session));
@@ -99,8 +100,13 @@ impl IntoResponse for AppError {
                 tracing::error!("{error}");
                 StatusCode::BAD_GATEWAY
             }
+            AppError::Unavailable(error) => {
+                tracing::warn!("{error}");
+                StatusCode::SERVICE_UNAVAILABLE
+            }
         };
-        let error = if status.is_server_error() { "internal error".to_owned() } else { self.to_string() };
+        let shown = !status.is_server_error() || status == StatusCode::SERVICE_UNAVAILABLE;
+        let error = if shown { self.to_string() } else { "internal error".to_owned() };
         (status, Json(ErrorBody { error })).into_response()
     }
 }

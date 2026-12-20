@@ -22,6 +22,9 @@ pub enum AppError {
     Db(sqlx::Error),
     /// A service outside the process failed, such as the bucket. The app answers 502.
     Upstream(String),
+    /// A device a person waits on didn't answer or refused, such as a camera that turns: the message says which and
+    /// why. The app answers 503 with it.
+    Unavailable(String),
 }
 
 impl From<sqlx::Error> for AppError {
@@ -40,7 +43,7 @@ impl std::fmt::Display for AppError {
             | Self::Conflict(message) => f.write_str(message),
             Self::Refused(text) | Self::Rejected(text) => f.write_str(&text.en),
             Self::Db(error) => write!(f, "the database failed: {error}"),
-            Self::Upstream(message) => write!(f, "{message}"),
+            Self::Upstream(message) | Self::Unavailable(message) => write!(f, "{message}"),
         }
     }
 }

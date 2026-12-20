@@ -121,6 +121,17 @@
           "description": "Lower-case letters, digits, and hyphens, such as `hallway`. Alerts and the archive use it.",
           "type": "string"
         },
+        "onvif_port": {
+          "default": null,
+          "description": "The port of the camera's ONVIF service, which turns it, on the host of `address` or `url`. Empty: 2020 for\ntapo, 80 for generic.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "password": {
           "default": null,
           "description": "This camera's own password, if it differs from `[camera_account]`.",

@@ -281,6 +281,10 @@ pub struct CameraConfig {
     /// default, others don't.
     #[serde(default)]
     pub ptz: Option<bool>,
+    /// The port of the camera's ONVIF service, which turns it, on the host of `address` or `url`. Empty: 2020 for
+    /// tapo, 80 for generic.
+    #[serde(default)]
+    pub onvif_port: Option<u16>,
     /// The zones the camera watches, such as `entry`.
     #[serde(default)]
     pub zones: Vec<String>,

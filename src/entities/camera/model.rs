@@ -1,4 +1,5 @@
 use crate::shared::infra::config::{CameraAccount, CameraConfig, CameraProfile};
+use crate::shared::infra::onvif::OnvifTarget;
 use crate::shared::lib::secret::Secret;
 use crate::shared::lib::url::percent_encode;
 
@@ -11,6 +12,8 @@ pub struct Camera {
     pub zones: Vec<String>,
     /// Whether it turns: the bot and the web app show the arrows.
     pub ptz: bool,
+    /// Where its ONVIF service turns it, only for a camera that turns.
+    pub onvif: Option<OnvifTarget>,
     /// The main stream's URL. It may carry the password, so it is a secret.
     pub main: Secret,
     /// The substream's URL, if the camera has one.
@@ -37,6 +40,16 @@ impl Camera {
             (None, _, _) => unreachable!("the config's check requires an address or a url"),
         };
         let rtsp_address = rtsp_address(&main);
+        let ptz = config.ptz.unwrap_or(config.profile == CameraProfile::Tapo);
+        let onvif = ptz.then(|| {
+            let default_port = if config.profile == CameraProfile::Tapo { 2020 } else { 80 };
+            let host = rtsp_address.rsplit_once(':').map_or(rtsp_address.as_str(), |(host, _)| host);
+            OnvifTarget {
+                address: format!("{host}:{}", config.onvif_port.unwrap_or(default_port)),
+                user: user.map(str::to_owned),
+                password: password.map(Secret::new),
+            }
+        });
         let mut streams = vec![config.name.clone()];
         if sub.is_some() {
             streams.push(format!("{}-sub", config.name));
@@ -47,7 +60,8 @@ impl Camera {
             name: config.name.clone(),
             enabled: config.enabled,
             zones: config.zones.clone(),
-            ptz: config.ptz.unwrap_or(config.profile == CameraProfile::Tapo),
+            ptz,
+            onvif,
             main: Secret::new(main),
             sub: sub.map(Secret::new),
         }

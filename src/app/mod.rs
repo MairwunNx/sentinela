@@ -105,6 +105,16 @@ async fn run(config: Config) -> ExitCode {
         tracing::info!("Telegram listens for commands");
         tasks.push(tokio::spawn(async move { telegram.listen(inbox).await }));
     }
+    let mut views = container.scene.subscribe();
+    tasks.push(tokio::spawn(async move {
+        loop {
+            match views.recv().await {
+                Ok(camera) => tracing::debug!(camera, "The camera's view changed"),
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    }));
     let (link, every) = container.check_link.clone();
     tasks.push(tokio::spawn(check_link::run(link, every, stopped.clone())));
     if let Some((heartbeat, every)) = container.send_heartbeat.clone() {

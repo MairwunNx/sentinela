@@ -333,6 +333,9 @@ fn validate(mut config: Config, warnings: &mut Vec<String>) -> Result<Config, St
             }
         }
         camera.ptz = Some(camera.ptz.unwrap_or(camera.profile == CameraProfile::Tapo));
+        if camera.onvif_port == Some(0) {
+            return Err(format!("{at}.onvif_port: a port from 1 to 65535"));
+        }
         camera.address = camera.address.take().filter(|address| !address.trim().is_empty());
         camera.url = camera.url.take().filter(|url| !url.trim().is_empty());
         camera.sub_url = camera.sub_url.take().filter(|url| !url.trim().is_empty());

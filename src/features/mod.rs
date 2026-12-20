@@ -27,4 +27,5 @@ pub mod sign_out;
 pub mod snapshot_database;
 pub mod stop_service;
 pub mod take_snapshot;
+pub mod turn_camera;
 pub mod watch_live;

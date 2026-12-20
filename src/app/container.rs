@@ -36,6 +36,7 @@ use crate::features::{
     snapshot_database::SnapshotDatabase,
     stop_service::StopService,
     take_snapshot::TakeSnapshot,
+    turn_camera::TurnCamera,
     watch_live::WatchLive,
 };
 use crate::shared::api::rate_limit::Limit;
@@ -49,6 +50,8 @@ use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
 use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
+use crate::shared::infra::onvif::Onvif;
+use crate::shared::infra::scene::SceneChanges;
 use crate::shared::infra::sources::local;
 use crate::shared::infra::streams::{Go2rtcStreams, NoStreams, StreamControl};
 use crate::shared::infra::telegram_login::TelegramOidc;
@@ -94,6 +97,9 @@ pub struct Container {
     pub list_incidents: Arc<ListIncidents>,
     pub take_snapshot: Arc<TakeSnapshot>,
     pub watch_live: Arc<WatchLive>,
+    pub turn_camera: Arc<TurnCamera>,
+    /// What tells the detectors that a camera's view changed.
+    pub scene: SceneChanges,
     /// The limit on sign-in attempts.
     pub sign_in_limit: Limit,
     /// The link check and how often it runs.
@@ -261,6 +267,7 @@ impl Container {
         };
         let cameras: Vec<Camera> = config.cameras.iter().map(|camera| Camera::from_config(camera, &config.camera_account)).collect();
         let go2rtc = config.go2rtc.url.as_deref().map(|url| Arc::new(Go2rtc::new(url)));
+        let scene = SceneChanges::new();
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -278,7 +285,9 @@ impl Container {
             list_cameras: Arc::new(ListCameras::new(cameras.clone())),
             list_incidents: Arc::new(ListIncidents::new(db.clone())),
             take_snapshot: Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone())),
+            turn_camera: Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone())),
             watch_live: Arc::new(WatchLive::new(db.clone(), cameras, go2rtc)),
+            scene,
             sign_in_limit: Limit {
                 limit: Arc::new(RateLimit::new(SIGN_INS_PER_ADDRESS, SIGN_INS_IN_ALL, 60_000)),
                 client_ip_header: config.web.client_ip_header.clone(),

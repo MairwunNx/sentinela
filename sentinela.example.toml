@@ -90,6 +90,7 @@ profile = "tapo"          # tapo: rtsp://<address>:554/stream1 and /stream2
 zones = ["entry"]
 enabled = true
 ptz = true                # it turns: the bot and the web app show the arrows. tapo: true, generic: false
+# onvif_port = 2020       # its ONVIF service, which turns it, on the same host. tapo: 2020, generic: 80
 
 [[cameras]]
 name = "garden"
