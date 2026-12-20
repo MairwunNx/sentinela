@@ -6,7 +6,7 @@ use tokio::sync::Mutex;
 use tokio::time::Instant;
 
 use super::db::queries;
-use crate::entities::segment::{self, Segment};
+use crate::entities::segment::{self, Segment, Usage, UsageBoard};
 use crate::shared::infra::bucket::Bucket;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::metrics::Metrics;
@@ -55,6 +55,7 @@ pub struct StoreRecordings {
     limits: Limits,
     outbox: Outbox,
     metrics: Arc<Metrics>,
+    usage: Arc<UsageBoard>,
     state: Mutex<State>,
 }
 
@@ -72,8 +73,16 @@ struct State {
 }
 
 impl StoreRecordings {
-    pub fn new(db: Db, bucket: Option<Bucket>, queue: PathBuf, limits: Limits, outbox: Outbox, metrics: Arc<Metrics>) -> Self {
-        Self { db, bucket, queue, limits, outbox, metrics, state: Mutex::new(State::default()) }
+    pub fn new(
+        db: Db,
+        bucket: Option<Bucket>,
+        queue: PathBuf,
+        limits: Limits,
+        outbox: Outbox,
+        metrics: Arc<Metrics>,
+        usage: Arc<UsageBoard>,
+    ) -> Self {
+        Self { db, bucket, queue, limits, outbox, metrics, usage, state: Mutex::new(State::default()) }
     }
 
     /// One pass. With a `deadline`, as at a stop, it only uploads what fits before it.
@@ -112,7 +121,7 @@ impl StoreRecordings {
         }
         stored.expired = self.expire_buffer(&mut state, now).await?;
         stored.evicted = self.keep_budget(&mut state, now).await?;
-        self.measure(&state, &queue);
+        self.measure(&state, &queue, now);
         Ok(stored)
     }
 
@@ -366,8 +375,14 @@ impl StoreRecordings {
         self.outbox.post(notification);
     }
 
-    fn measure(&self, state: &State, queue: &[Segment]) {
+    fn measure(&self, state: &State, queue: &[Segment], now: i64) {
         let queued: i64 = queue.iter().map(|segment| segment.bytes).sum();
+        self.usage.write(Usage {
+            stored_bytes: state.stored_bytes.unwrap_or(0),
+            queued_bytes: queued,
+            bucket_up: self.bucket.as_ref().map(|_| state.down_since.is_none()),
+            at: now,
+        });
         self.metrics.set_gauge(
             "sentinela_recording_queue_bytes",
             "Bytes of segments waiting on the server's disk for the upload.",

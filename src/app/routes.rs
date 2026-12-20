@@ -9,7 +9,8 @@ use serde::Serialize;
 use crate::features::{
     arm, authenticate, begin_browser_sign_in, calibrate_sound, disarm, export_clip, finish_browser_sign_in, health, list_cameras,
     list_incidents, list_recordings, pause_alerts, pin_recordings, report_event, serve_metrics, set_alarm_triggers, set_sound_threshold,
-    show_alarm_triggers, show_calibration, show_me, show_mode, sign_in_mini_app, sign_out, take_snapshot, turn_camera, watch_live,
+    show_alarm_triggers, show_calibration, show_me, show_mode, show_status, sign_in_mini_app, sign_out, take_snapshot, turn_camera,
+    watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -60,6 +61,7 @@ pub fn router(container: &Container) -> Router {
                 .with_state(container.show_alarm_triggers.clone())
                 .merge(put(set_alarm_triggers::handle_web).with_state(container.set_alarm_triggers.clone())),
         )
+        .route("/status", get(show_status::handle).with_state(container.show_status.clone()))
         .route("/cameras", get(list_cameras::handle).with_state(container.list_cameras.clone()))
         .route("/cameras/{name}/snapshot", get(take_snapshot::handle).with_state(container.take_snapshot.clone()))
         .route("/cameras/{name}/live", get(watch_live::handle).with_state(container.watch_live.clone()))

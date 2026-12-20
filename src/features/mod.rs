@@ -31,6 +31,7 @@ pub mod show_calibration;
 pub mod show_config_schema;
 pub mod show_me;
 pub mod show_mode;
+pub mod show_status;
 pub mod sign_in_mini_app;
 pub mod sign_out;
 pub mod snapshot_database;

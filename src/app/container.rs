@@ -7,7 +7,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
-use crate::entities::segment::Stream;
+use crate::entities::segment::{Stream, UsageBoard};
 use crate::entities::{
     alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold,
 };
@@ -43,6 +43,7 @@ use crate::features::{
     show_calibration::ShowCalibration,
     show_me::ShowMe,
     show_mode::ShowMode,
+    show_status::ShowStatus,
     sign_in_mini_app::SignInMiniApp,
     sign_out::SignOut,
     snapshot_database::SnapshotDatabase,
@@ -121,6 +122,7 @@ pub struct Container {
     /// The recorder, its streams, and the switch that tells when the home is guarded: only with go2rtc.
     pub record_video: Option<(Arc<RecordVideo>, Vec<Target>, watch::Receiver<bool>)>,
     pub store_recordings: Arc<StoreRecordings>,
+    pub show_status: Arc<ShowStatus>,
     /// The limit on sign-in attempts.
     pub sign_in_limit: Limit,
     /// The link check and how often it runs.
@@ -350,6 +352,7 @@ impl Container {
             queue_bytes: (storage.upload_queue_gb * 1e9) as i64,
         };
         let retention_ms = i64::from(storage.incident_retention_days) * 86_400_000;
+        let usage = Arc::new(UsageBoard::default());
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -380,7 +383,16 @@ impl Container {
             )),
             pin_recordings: Arc::new(PinRecordings::new(db.clone(), retention_ms)),
             record_video,
-            store_recordings: Arc::new(StoreRecordings::new(db.clone(), bucket, queue, limits, outbox.clone(), metrics.clone())),
+            store_recordings: Arc::new(StoreRecordings::new(
+                db.clone(),
+                bucket,
+                queue,
+                limits,
+                outbox.clone(),
+                metrics.clone(),
+                usage.clone(),
+            )),
+            show_status: Arc::new(ShowStatus::new(board.clone(), usage, limits.budget_bytes, limits.queue_bytes)),
             scene,
             sign_in_limit: Limit {
                 limit: Arc::new(RateLimit::new(SIGN_INS_PER_ADDRESS, SIGN_INS_IN_ALL, 60_000)),

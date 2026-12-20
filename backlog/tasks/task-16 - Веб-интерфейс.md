@@ -1,12 +1,15 @@
 ---
 id: TASK-16
 title: Веб-интерфейс
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T01:38:52Z'
+updated_date: '2026-12-20T18:11:55Z'
 field_updated_at:
-  content: '2026-12-20T01:38:52.397Z'
+  status: '2026-12-20T17:55:29.097Z'
+  assignee: '2026-12-20T17:55:29.097Z'
+  content: '2026-12-20T18:11:55.849Z'
 labels:
   - web
 milestone: m-0
@@ -18,12 +21,25 @@ documentation:
   - doc-2
 decisions:
   - decision-11
+modified_files:
+  - src/shared/infra/probe.rs
+  - src/entities/link/model.rs
+  - src/features/check_link/action.rs
+  - src/entities/segment/usage.rs
+  - src/entities/segment/mod.rs
+  - src/features/store_recordings/action.rs
+  - src/features/show_status
+  - src/app/container.rs
+  - src/app/routes.rs
 priority: medium
 type: feature
 ordinal: 5200
 workflow_history:
   - at: '2026-12-19T19:44:42Z'
     status: To Do
+  - at: '2026-12-20T17:55:29Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -45,3 +61,19 @@ Svelte 5 + Vite, `@tma.js/sdk` для Mini App. Сначала телефон: �
 - [ ] #9 API отдаёт статус связи каждой камеры из проверки TASK-8 (доступность RTSP, возраст последнего кадра и звука, полный обрыв), веб его показывает (перенесено из TASK-15 #3)
 - [ ] #10 Кнопка калибровки показывает фон и предложенный порог каждой камеры, admin подтверждает или правит через API TASK-11 (перенесено из TASK-11 #3)
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Бэкенд: фича show_status — GET /api/status: связь каждой камеры из LinkBoard (RTSP, возраст кадра и звука, обрыв), роутер с задержкой пинга в туннеле, заполнение бюджета бакета и очереди. probe::ping отдаёт время ответа, check_link кладёт его в доску и в метрику.
+2. Бэкенд: язык интерфейса — сущность user_language (своя таблица), фича choose_language (PUT /api/me/language), show_me отдаёт язык: сохранённый, иначе language пользователя из telegram.users, иначе notify.language.
+3. Веб: Svelte-приложение — главный переключатель с таймером задержки, две камеры с MSE и звуком по нажатию, поворот удержанием поверх видео, индикаторы, лента инцидентов с клипами, калибровка, триггеры для admin, языки en/es/ru, тема Telegram через @tma.js/sdk.
+4. Проверка: cargo run на порту 8098 с общим go2rtc-стендом, вход Mini App по initData, headless Chrome на 360 и 1366 px, консоль без ошибок.
+5. Вики Web.md и CHANGELOG, коммиты по одному изменению.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+GET /api/status (фича show_status): связь камер из LinkBoard, задержка роутера в туннеле (probe::ping теперь отдаёт время ответа, check_link пишет его в доску и в метрику sentinela_router_round_trip_seconds), заполнение бюджета и очереди из UsageBoard, которую пишет store_recordings после каждого прохода. Без запросов к базе и к камерам. Проверено локально: rtsp_up обеих камер, round_trip_ms 2–9 мс до домашнего роутера (локальный стенд пингует роутер в LAN, на сервере это роутер в туннеле), очередь 18 МБ после записи.
+<!-- SECTION:NOTES:END -->

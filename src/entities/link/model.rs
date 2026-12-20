@@ -49,11 +49,13 @@ pub struct CameraLink {
     pub audio_packets: Option<u64>,
 }
 
-/// The router's link: whether it answers a ping in the tunnel.
+/// The router's link: whether it answers a ping in the tunnel, and how fast.
 #[derive(Debug, Clone, Default)]
 pub struct RouterLink {
     pub up: Option<bool>,
     pub down_since: Option<i64>,
+    /// The last ping's round trip in milliseconds: the tunnel's latency. None when it went unanswered.
+    pub round_trip_ms: Option<f64>,
 }
 
 /// An outage that began at `since`. A silent one is part of a larger one, announced only as that.

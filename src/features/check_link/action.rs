@@ -94,8 +94,9 @@ impl CheckLink {
         Ok(())
     }
 
-    /// Each camera's RTSP port and the router's ping, all at once.
-    async fn probe(&self) -> (Vec<bool>, Option<bool>) {
+    /// Each camera's RTSP port and the router's ping, all at once. The router's: none when it isn't checked, then
+    /// its round trip, none when it didn't answer.
+    async fn probe(&self) -> (Vec<bool>, Option<Option<Duration>>) {
         let mut ports = JoinSet::new();
         for (index, camera) in self.cameras.iter().enumerate() {
             let address = camera.rtsp_address.clone();
@@ -103,10 +104,10 @@ impl CheckLink {
         }
         let router = match self.router {
             Some(router) => match probe::ping(router, PROBE_TIMEOUT).await {
-                Ok(up) => Some(up),
+                Ok(round_trip) => Some(round_trip),
                 Err(error) => {
                     tracing::warn!("Can't ping the router: {error}");
-                    Some(false)
+                    Some(None)
                 }
             },
             None => None,
@@ -119,7 +120,15 @@ impl CheckLink {
     }
 
     /// Writes what the checks saw into the state: new packets move a camera's last frame and sound.
-    fn observe(&self, state: &mut LinkState, guarding: bool, traffic: &[Traffic], ports: &[bool], router: Option<bool>, now: i64) {
+    fn observe(
+        &self,
+        state: &mut LinkState,
+        guarding: bool,
+        traffic: &[Traffic],
+        ports: &[bool],
+        router: Option<Option<Duration>>,
+        now: i64,
+    ) {
         state.streams_since = match (guarding && self.frames, state.streams_since) {
             (false, _) => None,
             (true, Some(since)) => Some(since),
@@ -143,8 +152,10 @@ impl CheckLink {
             link.video_packets = Some(video);
             link.audio_packets = Some(audio);
         }
-        if let (Some(link), Some(up)) = (state.router.as_mut(), router) {
+        if let (Some(link), Some(round_trip)) = (state.router.as_mut(), router) {
+            let up = round_trip.is_some();
             link.up = Some(up);
+            link.round_trip_ms = round_trip.map(|round_trip| round_trip.as_secs_f64() * 1000.0);
             link.down_since = if up { None } else { link.down_since.or(Some(now)) };
         }
     }
@@ -193,6 +204,12 @@ impl CheckLink {
         if let Some(router) = &state.router {
             let up = router.up.map_or(f64::NAN, |up| f64::from(u8::from(up)));
             self.metrics.set_gauge("sentinela_router_up", "1 when the router answered a ping in the tunnel at the last check.", &[], up);
+            self.metrics.set_gauge(
+                "sentinela_router_round_trip_seconds",
+                "How long the router took to answer the last ping in the tunnel.",
+                &[],
+                router.round_trip_ms.map_or(f64::NAN, |ms| ms / 1000.0),
+            );
         }
         let home = state.outages.iter().any(|outage| outage.target == link::Target::Home);
         self.metrics.set_gauge(
