@@ -112,3 +112,24 @@ jobs:
           done
           docker logs sentinela
           exit 1
+
+  # The image with a test camera and a bucket: /health, the first segment after arming, a clean SIGTERM, and the
+  # last release's database. scripts/smoke.sh keeps under three minutes.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tags, to find the last release.
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: sentinela:smoke
+          cache-from: type=gha
+      - name: Smoke test
+        timeout-minutes: 3
+        run: scripts/smoke.sh sentinela:smoke
