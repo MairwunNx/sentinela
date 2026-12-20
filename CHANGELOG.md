@@ -34,4 +34,5 @@ Each release takes its notes from its section here.
 - 🔄 **A turn shows in place.** An arrow under a picture turns the camera and puts the new picture into the same message, its caption and buttons kept. Arrows sit only under pictures, never under a clip.
 - 🌐 **The language on the keyboard.** The keys under the chat now hold “🌐 Language” next to “❓ Help”.
 - 📺 **/live tells how to get an address.** Without `web.public_url`, `/live` lists the three steps that give the web app its address, with a link to the wiki.
+- 🧠 **Room for two cameras at once.** `deploy/compose.yaml` gives Sentinela 768 MB: with people walking past both cameras, the model and its FFmpegs took up to 467 MB, too close to the old 512.
 - 🔁 **A reminder says what it is.** Each repeat of an unacknowledged alarm says that “👌 Got it” stops the reminders, the tenth says it is the last, and none carries the arrows of the picture it lacks.
