@@ -5,7 +5,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use serde::{Deserialize, Serialize};
 
-use super::action::ListIncidents;
+use super::action::{ListIncidents, Listed};
 use crate::shared::lib::errors::AppError;
 
 #[derive(Deserialize)]
@@ -23,6 +23,13 @@ pub struct ClipBody {
 }
 
 #[derive(Serialize)]
+pub struct StillBody {
+    id: i64,
+    camera: String,
+    at: i64,
+}
+
+#[derive(Serialize)]
 pub struct IncidentBody {
     id: i64,
     kind: &'static str,
@@ -34,6 +41,8 @@ pub struct IncidentBody {
     summary: Option<String>,
     cameras: Vec<String>,
     clips: Vec<ClipBody>,
+    /// Each opens at `/api/stills/{id}`.
+    stills: Vec<StillBody>,
     acked_at: Option<i64>,
     acked_by: Option<String>,
     disarmed_at: Option<i64>,
@@ -49,7 +58,7 @@ pub async fn handle(
     let rows = list_incidents.run(query.before, query.limit).await?;
     Ok(Json(
         rows.into_iter()
-            .map(|(incident, clips)| IncidentBody {
+            .map(|Listed { incident, clips, stills }| IncidentBody {
                 id: incident.id,
                 kind: incident.kind.as_str(),
                 opened_at: incident.opened_at,
@@ -63,6 +72,7 @@ pub async fn handle(
                     .into_iter()
                     .map(|clip| ClipBody { camera: clip.camera, stream: clip.stream, from: clip.from_at, to: clip.to_at })
                     .collect(),
+                stills: stills.into_iter().map(|still| StillBody { id: still.id, camera: still.camera, at: still.taken_at }).collect(),
                 acked_at: incident.acked_at,
                 acked_by: incident.acked_by,
                 disarmed_at: incident.disarmed_at,

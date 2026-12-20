@@ -10,7 +10,7 @@ use tokio::sync::watch;
 
 use crate::features::{
     advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_people, detect_sound, follow_incidents,
-    handle_event, record_video, send_heartbeat, show_config_schema, snapshot_database, store_recordings,
+    handle_event, record_video, send_heartbeat, show_config_schema, snapshot_database, store_recordings, store_stills,
 };
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
@@ -159,6 +159,7 @@ async fn run(config: Config) -> ExitCode {
         .take()
         .map(|(record_video, targets, guarded)| tokio::spawn(record_video::run(record_video, targets, guarded, stopped.clone())));
     tasks.push(tokio::spawn(store_recordings::run(container.store_recordings.clone(), stopped.clone())));
+    tasks.push(tokio::spawn(store_stills::run(container.store_stills.clone(), stopped.clone())));
     for source in container.sources.drain(..) {
         tracing::info!(source = source.name(), "Source starts");
         tasks.push(tokio::spawn(source.run(bus.clone())));

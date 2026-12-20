@@ -60,6 +60,13 @@ export type IncidentClip = {
   to: number;
 };
 
+/** A still the incident kept: the picture of an alert, or a frame around the people found. */
+export type IncidentStill = {
+  id: number;
+  camera: string;
+  at: number;
+};
+
 export type Incident = {
   id: number;
   kind: "sound" | "intrusion";
@@ -71,6 +78,7 @@ export type Incident = {
   summary: string | null;
   cameras: string[];
   clips: IncidentClip[];
+  stills: IncidentStill[];
   acked_at: number | null;
   acked_by: string | null;
   disarmed_at: number | null;

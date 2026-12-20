@@ -9,8 +9,8 @@ use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
 use crate::entities::segment::{Clipper, Stream, UsageBoard};
 use crate::entities::{
-    alarm_ack, alarm_trigger, arming, audit, calibration, chat_user, delivery, event, incident, incident_clip, segment, service_state,
-    session, sound_threshold, user_language,
+    alarm_ack, alarm_trigger, arming, audit, calibration, chat_user, delivery, event, incident, incident_clip, incident_still, segment,
+    service_state, session, sound_threshold, user_language,
 };
 use crate::features::{
     acknowledge_alarm::AcknowledgeAlarm,
@@ -43,6 +43,7 @@ use crate::features::{
     report_event::ReportEvent,
     resume_guard::ResumeGuard,
     send_heartbeat::SendHeartbeat,
+    send_incident_stills::SendIncidentStills,
     serve_metrics::ServeMetrics,
     set_alarm_triggers::SetAlarmTriggers,
     set_sound_threshold::SetSoundThreshold,
@@ -51,11 +52,13 @@ use crate::features::{
     show_me::ShowMe,
     show_mode::ShowMode,
     show_status::ShowStatus,
+    show_still::ShowStill,
     sign_in_mini_app::SignInMiniApp,
     sign_out::SignOut,
     snapshot_database::SnapshotDatabase,
     stop_service::StopService,
     store_recordings::{Limits, StoreRecordings},
+    store_stills::StoreStills,
     take_snapshot::{CameraButtons, TakeSnapshot},
     turn_camera::TurnCamera,
     watch_live::WatchLive,
@@ -137,6 +140,8 @@ pub struct Container {
     /// The recorder, its streams, and the switch that tells when the home is guarded: only with go2rtc.
     pub record_video: Option<(Arc<RecordVideo>, Vec<Target>, watch::Receiver<bool>)>,
     pub store_recordings: Arc<StoreRecordings>,
+    pub store_stills: Arc<StoreStills>,
+    pub show_still: Arc<ShowStill>,
     pub show_status: Arc<ShowStatus>,
     /// The limit on sign-in attempts.
     pub sign_in_limit: Limit,
@@ -175,6 +180,7 @@ impl Container {
             &delivery::MIGRATIONS[..],
             &incident::MIGRATIONS[..],
             &incident_clip::MIGRATIONS[..],
+            &incident_still::MIGRATIONS[..],
             &segment::MIGRATIONS[..],
             &session::MIGRATIONS[..],
             &service_state::MIGRATIONS[..],
@@ -449,6 +455,7 @@ impl Container {
             set_alarm_triggers: set_alarm_triggers.clone(),
             take_snapshot: take_snapshot.clone(),
             export_clip: export_clip.clone(),
+            send_incident_stills: Arc::new(SendIncidentStills::new(db.clone(), bucket.clone(), queue.clone())),
             turn_camera: turn_camera.clone(),
             signer: signer.clone(),
             cameras: watched.iter().map(|camera| CameraButtons { name: camera.name.clone(), ptz: camera.ptz }).collect(),
@@ -473,6 +480,7 @@ impl Container {
             retention_ms,
         ));
 
+        let stills_queue = queue.clone();
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
             sign_in_mini_app: Arc::new(SignInMiniApp::new(
@@ -496,6 +504,8 @@ impl Container {
             export_clip,
             pin_recordings: Arc::new(PinRecordings::new(db.clone(), retention_ms)),
             record_video,
+            store_stills: Arc::new(StoreStills::new(db.clone(), bucket.clone(), stills_queue.clone(), retention_ms)),
+            show_still: Arc::new(ShowStill::new(db.clone(), bucket.clone(), queue.clone())),
             store_recordings: Arc::new(StoreRecordings::new(
                 db.clone(),
                 bucket,
@@ -534,6 +544,7 @@ impl Container {
                 Buttons { signer, turning },
                 default_triggers,
                 pictures,
+                stills_queue,
                 Rules {
                     window_ms: i64::from(config.incidents.window_seconds) * 1000,
                     sound_follow_ms: i64::from(config.incidents.sound_follow_seconds) * 1000,

@@ -6,7 +6,7 @@ use crate::shared::lib::sign::Signer;
 const VALID_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// The buttons under the alert of the intrusion that began at `since`: disarm, because it's you, a pause of 15
-/// minutes, the snapshots, and for an alarm “I've got it”, which stops its repeat. Disarm and the pause name the
+/// minutes, the snapshots, the stills the incident kept, and for an alarm “I've got it”, which stops its repeat. Disarm and the pause name the
 /// intrusion, so they do nothing once it is over. When the camera of `trigger` turns (it is in `turning`), its arrows
 /// follow.
 pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool, trigger: Option<&str>, turning: &[String]) -> Vec<Action> {
@@ -26,6 +26,11 @@ pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool, tri
             kind: ActionKind::Snapshots,
             label: Text::new("📸 Snapshots", "📸 Fotos", "📸 Снимки"),
             token: signer.sign("snapshots", expires),
+        },
+        Action {
+            kind: ActionKind::Stills,
+            label: Text::new("🖼 Incident stills", "🖼 Fotos del incidente", "🖼 Снимки инцидента"),
+            token: signer.sign(&format!("stills-{since}"), expires),
         },
     ];
     if alarm {

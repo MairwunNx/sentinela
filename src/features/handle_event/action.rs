@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,6 +9,7 @@ use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::camera::{self, Camera};
 use crate::entities::event;
 use crate::entities::incident::{self, Incident, Kind};
+use crate::entities::incident_still::{self, NewStill};
 use crate::shared::infra::db::{Db, Tx};
 use crate::shared::infra::events::{Event, EventKind};
 use crate::shared::infra::go2rtc::Go2rtc;
@@ -31,6 +32,8 @@ pub struct HandleEvent {
     default_triggers: Vec<EventKind>,
     /// Where the first alert of an intrusion takes its picture: go2rtc, the cameras, and the folder for the files.
     pictures: Option<Pictures>,
+    /// The upload queue, where an incident's stills wait for the bucket under their keys.
+    queue: PathBuf,
     rules: Rules,
 }
 
@@ -80,15 +83,20 @@ impl HandleEvent {
         buttons: Buttons,
         default_triggers: Vec<EventKind>,
         pictures: Option<Pictures>,
+        queue: PathBuf,
         rules: Rules,
     ) -> Self {
-        Self { db, delays, metrics, outbox, buttons, default_triggers, pictures, rules }
+        Self { db, delays, metrics, outbox, buttons, default_triggers, pictures, queue, rules }
     }
 
     pub async fn run(&self, event: Event) -> Result<(), AppError> {
         self.metrics.add_event(event.kind.as_str());
         let now = now_ms();
-        let outcome = self.intrude(&event, now).await?;
+        let (outcome, incident_id) = self.intrude(&event, now).await?;
+        // A still the source took, such as the people the person detector framed, stays with the incident.
+        if let (Some(incident_id), Some(path), Some(camera)) = (incident_id, &event.picture, &event.camera) {
+            keep_still(&self.db, &self.queue, incident_id, camera, event.at, path).await;
+        }
         let (from, to, more, escalated) = match outcome {
             None => {
                 tracing::info!(source = %event.source, kind = event.kind.as_str(), camera = event.camera.as_deref().unwrap_or("-"), "Event");
@@ -168,8 +176,12 @@ impl HandleEvent {
             (Some(pictures), true, Some(camera)) => {
                 let (go2rtc, cameras, folder, outbox) =
                     (pictures.go2rtc.clone(), pictures.cameras.clone(), pictures.folder.clone(), self.outbox.clone());
+                let (db, queue) = (self.db.clone(), self.queue.clone());
                 tokio::spawn(async move {
                     if let Some(media) = picture(&go2rtc, &cameras, &folder, &camera, now).await {
+                        if let Some(incident_id) = incident_id {
+                            keep_still(&db, &queue, incident_id, &camera, now, &media.path).await;
+                        }
                         notification.media.push(media);
                     }
                     outbox.post(notification);
@@ -187,13 +199,14 @@ impl HandleEvent {
         Ok(started)
     }
 
-    /// Keeps the event while guarded, links it into an incident, and moves the mode on an intrusion: the change, if any.
-    async fn intrude(&self, event: &Event, now: i64) -> Result<Option<Outcome>, AppError> {
+    /// Keeps the event while guarded, links it into an incident, and moves the mode on an intrusion: the change, if
+    /// any, and the incident the event joined.
+    async fn intrude(&self, event: &Event, now: i64) -> Result<(Option<Outcome>, Option<i64>), AppError> {
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;
         if !state.mode.guards() {
             tx.commit().await?;
-            return Ok(None);
+            return Ok((None, None));
         }
         // Only the chosen kinds are an intrusion, a person and an opened door by default. Others are only kept.
         let triggers = alarm_trigger::effective(alarm_trigger::list(&mut tx).await?, &self.default_triggers);
@@ -279,7 +292,7 @@ impl HandleEvent {
         };
         event::create(&mut tx, event, incident_id).await?;
         tx.commit().await?;
-        Ok(outcome)
+        Ok((outcome, incident_id))
     }
 
     /// The open incident a new event joins: the intrusion that goes on, or the one whose latest event is within the
@@ -411,6 +424,28 @@ async fn picture(go2rtc: &Go2rtc, cameras: &[Camera], folder: &PathBuf, camera: 
     let path = folder.join(format!("{now}-{camera}.jpg"));
     tokio::fs::write(&path, &jpeg).await.ok()?;
     Some(Media { kind: MediaKind::Photo, path, bytes: jpeg.len() as u64, link: None })
+}
+
+/// Copies a still into the upload queue under its key and indexes it, so the incident keeps it after the file of
+/// the alert goes. A failure costs only the copy: the alert goes on.
+async fn keep_still(db: &Db, queue: &Path, incident_id: i64, camera: &str, at: i64, from: &Path) {
+    let kept = async {
+        let bytes = tokio::fs::metadata(from).await.map_err(|error| format!("can't read {}: {error}", from.display()))?.len();
+        let still = NewStill::new(incident_id, camera, at, bytes as i64);
+        let to = queue.join(&still.key);
+        if let Some(folder) = to.parent() {
+            tokio::fs::create_dir_all(folder).await.map_err(|error| format!("can't create {}: {error}", folder.display()))?;
+        }
+        tokio::fs::copy(from, &to).await.map_err(|error| format!("can't copy to {}: {error}", to.display()))?;
+        let mut tx = db.begin().await.map_err(|error| error.to_string())?;
+        incident_still::create(&mut tx, &still).await.map_err(|error| error.to_string())?;
+        tx.commit().await.map_err(|error| error.to_string())?;
+        Ok::<_, String>(still.key)
+    };
+    match kept.await {
+        Ok(key) => tracing::info!(incident = incident_id, key, "The incident keeps a still"),
+        Err(error) => tracing::error!(incident = incident_id, "Can't keep the still: {error}"),
+    }
 }
 
 /// Deletes the alerts' pictures older than [PICTURE_KEEP_MS].

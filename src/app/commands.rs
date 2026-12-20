@@ -8,7 +8,8 @@ use crate::features::take_snapshot::CameraButtons;
 use crate::features::turn_camera::{Direction, Turn};
 use crate::features::{
     acknowledge_alarm, arm, calibrate_sound, choose_language, disarm, export_clip, list_recipients, pause_alerts, recognize_sender,
-    set_alarm_triggers, set_sound_threshold, show_alarm_triggers, show_calibration, show_mode, take_snapshot, turn_camera,
+    send_incident_stills, set_alarm_triggers, set_sound_threshold, show_alarm_triggers, show_calibration, show_mode, take_snapshot,
+    turn_camera,
 };
 use crate::shared::infra::notify::{Answer, Attachment, AttachmentKind, Button, Command, Inbound, Input, Language, Part, Reply, Text};
 use crate::shared::lib::errors::AppError;
@@ -143,6 +144,7 @@ pub struct Commands {
     pub set_alarm_triggers: Arc<set_alarm_triggers::SetAlarmTriggers>,
     pub take_snapshot: Arc<take_snapshot::TakeSnapshot>,
     pub export_clip: Arc<export_clip::ExportClip>,
+    pub send_incident_stills: Arc<send_incident_stills::SendIncidentStills>,
     pub turn_camera: Arc<turn_camera::TurnCamera>,
     pub signer: Arc<Signer>,
     /// The enabled cameras, for `/snap` and `/clip`.
@@ -289,6 +291,7 @@ impl Commands {
                 // The new picture takes the place of the one the arrows sit under.
                 take_snapshot::command(&self.take_snapshot, actor, from.id, &self.cameras, Some(&camera)).await.map(Answer::editing)
             }
+            Command::Stills { since } => send_incident_stills::command(&self.send_incident_stills, since).await,
             Command::Ack { since } => acknowledge_alarm::command(&self.acknowledge_alarm, actor, from.id, &from.name, since).await,
             Command::CalibrationView => show_calibration::command(&self.show_calibration, self.calibration_minutes).await,
             Command::Calibrate { minutes } => calibrate_sound::command(&self.calibrate_sound, actor, role, minutes).await.map(Answer::text),

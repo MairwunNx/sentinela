@@ -12,6 +12,14 @@ pub struct ClipRow {
     pub to_at: i64,
 }
 
+/// A still an incident kept.
+pub struct StillRow {
+    pub id: i64,
+    pub incident_id: i64,
+    pub camera: String,
+    pub taken_at: i64,
+}
+
 /// The newest incidents first, opened before `before`, at most `limit`.
 pub async fn newest(tx: &mut Tx, before: i64, limit: i64) -> sqlx::Result<Vec<Incident>> {
     let rows = tx
@@ -43,6 +51,28 @@ pub async fn clips(tx: &mut Tx, from: i64, to: i64) -> sqlx::Result<Vec<ClipRow>
                 stream: row.try_get("stream")?,
                 from_at: row.try_get("from_at")?,
                 to_at: row.try_get("to_at")?,
+            })
+        })
+        .collect()
+}
+
+/// The stills of the incidents opened in `from`–`to`, one query for the page.
+pub async fn stills(tx: &mut Tx, from: i64, to: i64) -> sqlx::Result<Vec<StillRow>> {
+    let rows = tx
+        .query(
+            "SELECT s.id, s.incident_id, s.camera, s.taken_at FROM incident_stills s JOIN incidents i ON i.id = s.incident_id WHERE i.opened_at >= ? AND i.opened_at <= ? ORDER BY s.taken_at, s.id",
+        )
+        .bind(from)
+        .bind(to)
+        .fetch_all(tx.conn())
+        .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(StillRow {
+                id: row.try_get("id")?,
+                incident_id: row.try_get("incident_id")?,
+                camera: row.try_get("camera")?,
+                taken_at: row.try_get("taken_at")?,
             })
         })
         .collect()

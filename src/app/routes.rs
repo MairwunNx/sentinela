@@ -9,8 +9,8 @@ use serde::Serialize;
 use crate::features::{
     arm, authenticate, begin_browser_sign_in, calibrate_sound, choose_language, disarm, export_clip, finish_browser_sign_in, health,
     list_cameras, list_incidents, list_recordings, pause_alerts, pin_recordings, report_event, serve_metrics, set_alarm_triggers,
-    set_sound_threshold, show_alarm_triggers, show_calibration, show_me, show_mode, show_status, sign_in_mini_app, sign_out, take_snapshot,
-    turn_camera, watch_live,
+    set_sound_threshold, show_alarm_triggers, show_calibration, show_me, show_mode, show_status, show_still, sign_in_mini_app, sign_out,
+    take_snapshot, turn_camera, watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -70,6 +70,7 @@ pub fn router(container: &Container) -> Router {
         .route("/cameras/{name}/clip", get(export_clip::handle).with_state(container.export_clip.clone()))
         .route("/recordings", get(list_recordings::handle).with_state(container.list_recordings.clone()))
         .route("/incidents", get(list_incidents::handle).with_state(container.list_incidents.clone()))
+        .route("/stills/{id}", get(show_still::handle).with_state(container.show_still.clone()))
         .route(
             "/calibration",
             get(show_calibration::handle)

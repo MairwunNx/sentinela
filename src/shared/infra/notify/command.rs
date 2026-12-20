@@ -40,6 +40,10 @@ pub enum Command {
     Ack {
         since: i64,
     },
+    /// The stills the intrusion that `since` began kept.
+    Stills {
+        since: i64,
+    },
     /// The sound thresholds and the latest calibration, with buttons.
     CalibrationView,
     /// Listen to the background for some minutes, the config's default without them.
@@ -118,7 +122,7 @@ impl Command {
         }
     }
 
-    /// The payload a button carries, signed: `disarm`, `disarm-<since>`, `mute-15`, `mute-15-<since>`, `snapshots`, `snap-hallway`, `ack-<since>`,
+    /// The payload a button carries, signed: `disarm`, `disarm-<since>`, `mute-15`, `mute-15-<since>`, `snapshots`, `snap-hallway`, `ack-<since>`, `stills-<since>`,
     /// `turn-hallway-left`, `trigger-motion`, `language-es`, `calibrate-30`, `calibrate-apply`, `arm-force`.
     pub fn parse_payload(payload: &str) -> Option<Self> {
         match payload.split_once('-') {
@@ -132,6 +136,7 @@ impl Command {
             Some(("disarm", since)) => Some(Self::Disarm { incident: Some(since.parse().ok()?) }),
             Some(("snap", camera)) => Some(Self::Snapshots { camera: Some(camera.to_owned()) }),
             Some(("ack", since)) => Some(Self::Ack { since: since.parse().ok()? }),
+            Some(("stills", since)) => Some(Self::Stills { since: since.parse().ok()? }),
             Some(("turn", rest)) => {
                 let (camera, direction) = rest.rsplit_once('-')?;
                 Some(Self::Turn { camera: camera.to_owned(), direction: direction.to_owned() })

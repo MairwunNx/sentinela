@@ -57,6 +57,8 @@ pub enum ActionKind {
     Disarm,
     Mute,
     Snapshots,
+    /// The stills the incident kept so far.
+    Stills,
     /// “I've got it”: stops the repeat of a critical alert for everyone.
     Ack,
     /// One step of the camera that saw it, then a new picture. A channel with buttons only: the arrows stand in one row.
@@ -69,6 +71,7 @@ impl ActionKind {
             Self::Disarm => "disarm",
             Self::Mute => "mute",
             Self::Snapshots => "snapshots",
+            Self::Stills => "stills",
             Self::Ack => "ack",
             Self::Turn => "turn",
         }

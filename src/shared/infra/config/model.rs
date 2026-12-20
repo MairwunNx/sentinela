@@ -95,7 +95,7 @@ pub struct Storage {
     /// The space recordings may take in the bucket, in gigabytes. The oldest segments no incident holds go first.
     #[schemars(range(min = 1, max = 100000))]
     pub budget_gb: f64,
-    /// Days an incident's recordings stay in the bucket.
+    /// Days an incident's recordings and stills stay in the bucket after it closes.
     #[schemars(range(min = 1, max = 3650))]
     pub incident_retention_days: u32,
     /// The server's disk the upload queue may take while the bucket is out of reach, in gigabytes. Past it, the

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Incident, type IncidentClip } from "../lib/api";
+  import { api, type Incident, type IncidentClip, type IncidentStill } from "../lib/api";
   import { dateTime, t } from "../lib/i18n.svelte";
   import { app, failed } from "../lib/state.svelte";
 
@@ -13,6 +13,8 @@
   let loaded = $state(false);
   let more = $state(false);
   let clip = $state<{ id: number; camera: string; url: string } | null>(null);
+  /** The still shown large, by the incident it belongs to. */
+  let shown = $state<{ id: number; still: IncidentStill } | null>(null);
 
   async function load(before?: number) {
     try {
@@ -66,6 +68,33 @@
           {/if}
           {#if incident.disarmed_by && incident.disarmed_at}
             <p class="hint">{t("disarmedBy", { name: incident.disarmed_by, time: dateTime(incident.disarmed_at) })}</p>
+          {/if}
+          {#if incident.stills?.length}
+            <div class="stills">
+              {#each incident.stills as still (still.id)}
+                <button
+                  class={["thumb", { chosen: shown?.still.id === still.id }]}
+                  title={t("still", { camera: still.camera, time: dateTime(still.at) })}
+                  onclick={() => (shown = shown?.still.id === still.id ? null : { id: incident.id, still })}
+                >
+                  <img src={`/api/stills/${still.id}`} alt={t("still", { camera: still.camera, time: dateTime(still.at) })} loading="lazy" />
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if shown?.id === incident.id}
+            <div class="still">
+              <img
+                src={`/api/stills/${shown.still.id}`}
+                alt={t("still", { camera: shown.still.camera, time: dateTime(shown.still.at) })}
+                onerror={() => failed(new Error(t("stillFailed")))}
+              />
+              <p class="hint">{t("still", { camera: shown.still.camera, time: dateTime(shown.still.at) })}</p>
+              <div class="clips">
+                <a class="plain" href={`/api/stills/${shown.still.id}`} download={`${shown.still.camera}-${shown.still.at}.jpg`}>{t("download")}</a>
+                <button class="plain" onclick={() => (shown = null)}>{t("closeClip")}</button>
+              </div>
+            </div>
           {/if}
           <div class="clips">
             {#each incident.clips ?? [] as sent (sent.camera + sent.from)}
@@ -142,6 +171,39 @@
   li :global(button.plain),
   li :global(a.plain) {
     background: var(--card);
+  }
+  .stills {
+    display: flex;
+    gap: 0.4rem;
+    overflow-x: auto;
+    margin-top: 0.4rem;
+  }
+  .thumb {
+    flex: none;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 0.4rem;
+    background: none;
+    line-height: 0;
+    cursor: pointer;
+  }
+  .thumb.chosen {
+    border-color: var(--accent);
+  }
+  .thumb img {
+    width: 6rem;
+    height: 3.4rem;
+    object-fit: cover;
+    border-radius: 0.3rem;
+    background: #000;
+  }
+  .still {
+    margin: 0.5rem 0 0;
+  }
+  .still img {
+    width: 100%;
+    border-radius: 0.5rem;
+    background: #000;
   }
   .player video {
     width: 100%;

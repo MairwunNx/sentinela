@@ -771,7 +771,7 @@
         },
         "incident_retention_days": {
           "default": 90,
-          "description": "Days an incident's recordings stay in the bucket.",
+          "description": "Days an incident's recordings and stills stay in the bucket after it closes.",
           "format": "uint32",
           "maximum": 3650,
           "minimum": 1,

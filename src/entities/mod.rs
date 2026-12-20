@@ -11,6 +11,7 @@ pub mod delivery;
 pub mod event;
 pub mod incident;
 pub mod incident_clip;
+pub mod incident_still;
 pub mod link;
 pub mod segment;
 pub mod service_state;
