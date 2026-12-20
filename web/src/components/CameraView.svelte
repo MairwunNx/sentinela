@@ -45,15 +45,31 @@
     if (video) video.muted = muted;
   });
 
-  // Turning: a move lasts 1.5 s unless repeated, so the arrow repeats it each second while held and stops at
+  // Turning: a move lasts 1.5 s unless repeated, so the arrow repeats it every half second while held and stops at
   // the release. A lost connection stops the camera by itself.
   type Direction = "left" | "right" | "up" | "down";
   let held: Direction | null = null;
   let repeat: ReturnType<typeof setInterval> | undefined;
+  // One request at a time, in order: a stop never overtakes the move before it.
+  let queue: Promise<unknown> = Promise.resolve();
+  let moving = false;
 
-  function turn(how: "move" | "stop", direction?: Direction) {
+  function turn(how: "move" | "stop", direction?: Direction): Promise<unknown> {
     const path = `/api/cameras/${encodeURIComponent(camera.name)}/turn/${how}`;
-    return api(path, { method: "POST", body: direction ? { direction } : undefined });
+    queue = queue.then(() => api(path, { method: "POST", body: direction ? { direction } : undefined }));
+    return queue;
+  }
+
+  function move(direction: Direction, report: boolean) {
+    // A repeat waits for the previous move to answer instead of piling up on a slow link.
+    if (moving) return;
+    moving = true;
+    turn("move", direction)
+      .catch((error) => {
+        queue = Promise.resolve();
+        if (report) failed(error);
+      })
+      .finally(() => (moving = false));
   }
 
   function press(event: PointerEvent, direction: Direction) {
@@ -61,15 +77,18 @@
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     if (held) return;
     held = direction;
-    turn("move", direction).catch(failed);
-    repeat = setInterval(() => turn("move", direction).catch(() => {}), 1000);
+    move(direction, true);
+    repeat = setInterval(() => move(direction, false), 500);
   }
 
   function release() {
     if (!held) return;
     held = null;
     clearInterval(repeat);
-    turn("stop").catch(failed);
+    turn("stop").catch((error) => {
+      queue = Promise.resolve();
+      failed(error);
+    });
   }
 
   const arrows: { direction: Direction; symbol: string; key: "left" | "right" | "up" | "down" }[] = [

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T18:13:40Z'
+updated_date: '2026-12-20T18:15:17Z'
 field_updated_at:
   status: '2026-12-20T17:55:29.097Z'
   assignee: '2026-12-20T17:55:29.097Z'
-  content: '2026-12-20T18:13:40.313Z'
+  content: '2026-12-20T18:15:17.610Z'
 labels:
   - web
 milestone: m-0
@@ -90,4 +90,6 @@ GET /api/status (фича show_status): связь камер из LinkBoard, з
 Язык интерфейса: сущность user_language (своя таблица user_languages), фича choose_language (PUT /api/me/language), show_me отдаёт language и language_source: выбранный, иначе language из telegram.users, иначе notify.language. Поиск записи telegram.users вынесен в session::user_of, им пользуются role_of и show_me. Выбор хранится только для веба: язык уведомлений и ответов бота по-прежнему из конфига (это TASK-10). Проверено curl: viewer с es в конфиге → es/config, PUT ru → ru/chosen, de → 400, без X-CSRF-Token → 403.
 
 Веб: Svelte 5 + @tma.js/sdk 3.3.0 (тема Telegram через CSS-переменные, ready, expand). Первый экран — переключатель «Я дома / На охране» с таймером задержки выхода и входа, пауза уведомлений, индикаторы. Камеры — MSE через /api/cameras/{name}/live (ManagedMediaSource для Safari на iPhone), звук по нажатию, SD/HD, поворот удержанием: move каждую секунду, stop при отпускании. Камера без связи — подтверждение перед постановкой (без лишнего 409 в консоли). Триггеры, калибровка (фон, пик, предложенный порог, сохранить, принять предложенное, вернуть конфиг), лента инцидентов с клипами по каждой камере. Языки en, es, ru.
+
+Поворот: повтор move каждые 0,5 с (как обещает вики), запросы идут по очереди, так что stop никогда не обгоняет последний move: в первой версии они уходили в одну миллисекунду. Проверено касанием (CDP touch) на 360 px: 4 move и stop после них, камера прихожей возвращена в исходную позицию по ONVIF (−0,011495; −0,571451).
 <!-- SECTION:NOTES:END -->
