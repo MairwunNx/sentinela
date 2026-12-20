@@ -7,10 +7,10 @@ use axum::{Json, Router, middleware};
 use serde::Serialize;
 
 use crate::features::{
-    arm, authenticate, begin_browser_sign_in, calibrate_sound, disarm, export_clip, finish_browser_sign_in, health, list_cameras,
-    list_incidents, list_recordings, pause_alerts, pin_recordings, report_event, serve_metrics, set_alarm_triggers, set_sound_threshold,
-    show_alarm_triggers, show_calibration, show_me, show_mode, show_status, sign_in_mini_app, sign_out, take_snapshot, turn_camera,
-    watch_live,
+    arm, authenticate, begin_browser_sign_in, calibrate_sound, choose_language, disarm, export_clip, finish_browser_sign_in, health,
+    list_cameras, list_incidents, list_recordings, pause_alerts, pin_recordings, report_event, serve_metrics, set_alarm_triggers,
+    set_sound_threshold, show_alarm_triggers, show_calibration, show_me, show_mode, show_status, sign_in_mini_app, sign_out, take_snapshot,
+    turn_camera, watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -50,6 +50,7 @@ pub fn router(container: &Container) -> Router {
         .route_layer(middleware::from_fn_with_state(container.sign_in_limit.clone(), rate_limit));
     let signed_in = Router::new()
         .route("/me", get(show_me::handle).with_state(container.show_me.clone()))
+        .route("/me/language", put(choose_language::handle).with_state(container.choose_language.clone()))
         .route("/auth/sign-out", post(sign_out::handle).with_state(container.sign_out.clone()))
         .route("/mode", get(show_mode::handle).with_state(container.show_mode.clone()))
         .route("/mode/arm", post(arm::handle_web).with_state(container.arm.clone()))

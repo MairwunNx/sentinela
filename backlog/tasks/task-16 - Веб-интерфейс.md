@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T18:12:03Z'
+updated_date: '2026-12-20T18:12:12Z'
 field_updated_at:
   status: '2026-12-20T17:55:29.097Z'
   assignee: '2026-12-20T17:55:29.097Z'
-  content: '2026-12-20T18:12:03.541Z'
+  content: '2026-12-20T18:12:12.438Z'
 labels:
   - web
 milestone: m-0
@@ -31,6 +31,11 @@ modified_files:
   - src/features/show_status
   - src/app/container.rs
   - src/app/routes.rs
+  - src/entities/user_language
+  - src/features/choose_language
+  - src/features/show_me
+  - src/entities/session/lib/access.rs
+  - src/shared/lib/text.rs
 priority: medium
 type: feature
 ordinal: 5200
@@ -78,4 +83,6 @@ Svelte 5 + Vite, `@tma.js/sdk` для Mini App. Сначала телефон: �
 GET /api/status (фича show_status): связь камер из LinkBoard, задержка роутера в туннеле (probe::ping теперь отдаёт время ответа, check_link пишет его в доску и в метрику sentinela_router_round_trip_seconds), заполнение бюджета и очереди из UsageBoard, которую пишет store_recordings после каждого прохода. Без запросов к базе и к камерам. Проверено локально: rtsp_up обеих камер, round_trip_ms 2–9 мс до домашнего роутера (локальный стенд пингует роутер в LAN, на сервере это роутер в туннеле), очередь 18 МБ после записи.
 
 Ответ API с отказом (Refused, Rejected) несёт texts на трёх языках рядом с error: веб показывает отказ на языке читателя. Проверено curl: POST /api/mode/disarm при снятой охране — 409 с en, es, ru.
+
+Язык интерфейса: сущность user_language (своя таблица user_languages), фича choose_language (PUT /api/me/language), show_me отдаёт language и language_source: выбранный, иначе language из telegram.users, иначе notify.language. Поиск записи telegram.users вынесен в session::user_of, им пользуются role_of и show_me. Выбор хранится только для веба: язык уведомлений и ответов бота по-прежнему из конфига (это TASK-10). Проверено curl: viewer с es в конфиге → es/config, PUT ru → ru/chosen, de → 400, без X-CSRF-Token → 403.
 <!-- SECTION:NOTES:END -->

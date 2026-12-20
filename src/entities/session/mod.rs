@@ -6,7 +6,7 @@ mod lib;
 mod model;
 
 pub use dal::{delete, read};
-pub use lib::access::{require_admin, role_of};
+pub use lib::access::{require_admin, role_of, user_of};
 pub use lib::open::{Opened, open};
 pub use lib::queries::delete_expired;
 pub use model::{MIGRATIONS, Role, SignedIn};

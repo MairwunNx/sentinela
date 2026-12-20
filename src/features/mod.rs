@@ -5,6 +5,7 @@ pub mod begin_browser_sign_in;
 pub mod calibrate_sound;
 pub mod check_config;
 pub mod check_link;
+pub mod choose_language;
 pub mod deliver_notification;
 pub mod detect_motion;
 pub mod detect_sound;

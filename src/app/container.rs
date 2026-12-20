@@ -9,7 +9,7 @@ use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
 use crate::entities::segment::{Stream, UsageBoard};
 use crate::entities::{
-    alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold,
+    alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold, user_language,
 };
 use crate::features::{
     advance_mode::AdvanceMode,
@@ -18,6 +18,7 @@ use crate::features::{
     begin_browser_sign_in::BeginBrowserSignIn,
     calibrate_sound::CalibrateSound,
     check_link::CheckLink,
+    choose_language::ChooseLanguage,
     deliver_notification::{DeliverNotification, Route},
     detect_motion::{DetectMotion, MotionSettings},
     detect_sound::DetectSound,
@@ -109,6 +110,7 @@ pub struct Container {
     pub finish_browser_sign_in: Arc<FinishBrowserSignIn>,
     pub sign_out: Arc<SignOut>,
     pub show_me: Arc<ShowMe>,
+    pub choose_language: Arc<ChooseLanguage>,
     pub list_cameras: Arc<ListCameras>,
     pub list_incidents: Arc<ListIncidents>,
     pub take_snapshot: Arc<TakeSnapshot>,
@@ -160,6 +162,7 @@ impl Container {
             &session::MIGRATIONS[..],
             &service_state::MIGRATIONS[..],
             &sound_threshold::MIGRATIONS[..],
+            &user_language::MIGRATIONS[..],
         ]
         .into_iter()
         .flatten()
@@ -364,7 +367,8 @@ impl Container {
                 session_ttl_ms,
             )),
             begin_browser_sign_in: Arc::new(BeginBrowserSignIn::new(oidc.clone())),
-            show_me: Arc::new(ShowMe::new(oidc.is_some())),
+            show_me: Arc::new(ShowMe::new(db.clone(), users.clone(), notify.language, oidc.is_some())),
+            choose_language: Arc::new(ChooseLanguage::new(db.clone())),
             finish_browser_sign_in: Arc::new(FinishBrowserSignIn::new(db.clone(), oidc, users, session_ttl_ms)),
             sign_out: Arc::new(SignOut::new(db.clone())),
             list_cameras: Arc::new(ListCameras::new(cameras.clone())),

@@ -25,6 +25,15 @@ impl Language {
             Self::Ru => "ru",
         }
     }
+
+    pub fn parse(code: &str) -> Option<Self> {
+        match code {
+            "en" => Some(Self::En),
+            "es" => Some(Self::Es),
+            "ru" => Some(Self::Ru),
+            _ => None,
+        }
+    }
 }
 
 /// One text in every language the service speaks: each recipient reads it in their own.
