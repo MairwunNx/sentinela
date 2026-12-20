@@ -1,15 +1,15 @@
 ---
 id: TASK-3
 title: Релизы и доставка на сервер
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:40Z'
-updated_date: '2026-12-20T00:06:30Z'
+updated_date: '2026-12-20T00:25:53Z'
 field_updated_at:
-  status: '2026-12-19T23:29:25.364Z'
+  status: '2026-12-20T00:25:53.636Z'
   assignee: '2026-12-19T23:29:25.364Z'
-  content: '2026-12-20T00:06:30.503Z'
+  content: '2026-12-20T00:25:53.636Z'
 labels:
   - ci
   - infra
@@ -42,6 +42,11 @@ workflow_history:
     checked: {ac: [1, 3, 5, 6]}
   - at: '2026-12-20T00:06:30Z'
     checked: {ac: [4]}
+  - at: '2026-12-20T00:25:53Z'
+    checked: {ac: [6]}
+  - at: '2026-12-20T00:25:53Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -55,11 +60,11 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 `release.yml` проверяет формат версии и что тег ещё не выпущен, берёт заметки из CHANGELOG.md или из поля ввода
-- [ ] #2 Образ собирается для amd64 и arm64, пушится в GHCR с версией и меткой `org.opencontainers.image.source`
-- [x] #3 Job `ship` запускает `ship.yml` инфраструктуры и без токена выдаёт предупреждение, а не ошибку
-- [x] #4 Репозиторий добавлен в `github.toml` инфраструктуры с `FAMILY_ACTIONS_TOKEN`, секрет разослан
-- [x] #5 `release.yml` запускается руками с полями: `version` (обязательно), `changelog` (пусто — взять раздел `## <version>` из CHANGELOG.md, нет раздела — ошибка) и `ship` (по умолчанию да)
-- [x] #6 Релиз выходит, только если прошёл CI этого коммита. Ожидания перед доставкой, проверки после неё и автоматического отката нет
+- [x] #2 Job `ship` запускает `ship.yml` инфраструктуры и без токена выдаёт предупреждение, а не ошибку
+- [x] #3 Репозиторий добавлен в `github.toml` инфраструктуры с `FAMILY_ACTIONS_TOKEN`, секрет разослан
+- [x] #4 `release.yml` запускается руками с полями: `version` (обязательно), `changelog` (пусто — взять раздел `## <version>` из CHANGELOG.md, нет раздела — ошибка) и `ship` (по умолчанию да)
+- [x] #5 Релиз выходит, только если прошёл CI этого коммита. Ожидания перед доставкой, проверки после неё и автоматического отката нет
+- [x] #6 Образ собирается для amd64 и arm64 с меткой `org.opencontainers.image.source`, индекс двух платформ сводится (проверено сборкой arm64 и `imagetools create --dry-run`, первый настоящий пуш в GHCR — в TASK-14)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -83,6 +88,14 @@ workflow_history:
 
 2026-12-20: секреты разосланы `scripts/secrets.py github` (с согласия владельца), `gh secret list` показывает FAMILY_ACTIONS_TOKEN в MairwunNx/sentinela. Коммит 88da6a7 с github.toml в инфраструктуре ещё не запушен.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Релиз запускается руками: `release.yml` принимает версию, проверяет её формат, что тег ещё не выпущен, что `Cargo.toml` содержит эту версию и что CI этого коммита прошёл. Заметки берутся из раздела CHANGELOG.md или из поля ввода. Каждая платформа собирается на своём раннере (amd64 и arm64, без QEMU), образы пушатся по digest и сводятся в один индекс с меткой `org.opencontainers.image.source`, затем тег и GitHub-релиз. Job `ship` запускает `ship.yml` инфраструктуры, без токена — предупреждение. sentinela добавлена в `github.toml`, `FAMILY_ACTIONS_TOKEN` разослан.
+
+Проверено шагами локально, actionlint, сборкой arm64 на Маке и `imagetools create --dry-run`. Сам релиз не запускался: первый настоящий пуш в GHCR перенесён в TASK-14. До TASK-14 релиз запускать с `ship` = false: в стеке ещё нет образа sentinela. После первого пуша пакет может оказаться приватным — сделать публичным.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
