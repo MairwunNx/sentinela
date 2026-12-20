@@ -25,6 +25,7 @@ RUN apt-get update \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
+COPY assets/siren.mp3 ./assets/
 COPY --from=web /web/dist ./web/dist
 RUN cargo build --release --locked
 
