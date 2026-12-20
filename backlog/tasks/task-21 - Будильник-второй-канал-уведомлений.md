@@ -4,9 +4,9 @@ title: 'Будильник: второй канал уведомлений'
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T19:54:09Z'
+updated_date: '2026-12-20T18:56:54Z'
 field_updated_at:
-  content: '2026-12-19T19:54:09.370Z'
+  content: '2026-12-20T18:56:54.495Z'
 labels:
   - telegram
   - notify
@@ -29,12 +29,12 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Telegram не будит ночью. Трейт `Notifier` и второй канал для CRITICAL: ntfy с приоритетом 5 (на iOS есть критические оповещения, надо включить в приложении). Он бесплатный и ставится самому. Pushover и общий вебхук — необязательные адаптеры для других людей.
+Telegram не будит ночью. Порт `Notifier` и каналы Telegram и вебхук уже есть (TASK-27), повтор CRITICAL до «Принял» — в Telegram (TASK-10). Нужен второй канал для CRITICAL: ntfy с приоритетом 5 (на iOS есть критические оповещения, надо включить в приложении). Он бесплатный и ставится самому. Pushover — необязательный адаптер для других людей.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `Notifier` с Telegram, ntfy, Pushover и вебхуком, каналы выбираются по важности в конфиге
+- [ ] #1 Каналы ntfy и Pushover — адаптеры за портом `Notifier` (Telegram и вебхук уже есть с TASK-27), каналы по важности выбираются через `min_severity` в конфиге
 - [ ] #2 ntfy проверен на моём телефоне в режиме «Не беспокоить»
 - [ ] #3 Повтор до подтверждения работает и в ntfy
 - [ ] #4 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний

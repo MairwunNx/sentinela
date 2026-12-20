@@ -4,9 +4,9 @@ title: README и вики для других
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T22:04:08Z'
+updated_date: '2026-12-20T18:56:55Z'
 field_updated_at:
-  content: '2026-12-19T22:04:08.538Z'
+  content: '2026-12-20T18:56:55.073Z'
 labels:
   - docs
 milestone: m-1
@@ -42,8 +42,13 @@ README.md и README.RU.md: картинка, значки (релиз, сбор�
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 README.md и README.RU.md по образцу WorldAPI, со скриншотами интерфейса и бота, без длинных инструкций
-- [ ] #2 Вики включена, клон лежит в <wiki>, есть Home и боковое меню
-- [ ] #3 Страницы для пользователей: установка на VPS с WireGuard и дома на мини-ПК или NAS, роутеры (Keenetic, OpenWrt, MikroTik, Fritz!Box), камеры (Tapo и любая RTSP), конфигурация, Telegram и другие каналы, хранение и улики, правовые заметки, FAQ
-- [ ] #4 Страницы для разработчиков: архитектура (FAA), сборка из исходников, новый канал уведомлений, новый источник событий, релизы
-- [ ] #5 В README и вики нет моих адресов, ID, города и путей
+- [ ] #2 Страницы для пользователей: установка на VPS с WireGuard и дома на мини-ПК или NAS, роутеры (Keenetic, OpenWrt, MikroTik, Fritz!Box), камеры (Tapo и любая RTSP), конфигурация, Telegram и другие каналы, хранение и улики, правовые заметки, FAQ
+- [ ] #3 Страницы для разработчиков: архитектура (FAA), сборка из исходников, новый канал уведомлений, новый источник событий, релизы
+- [ ] #4 В README и вики нет моих адресов, ID, города и путей
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Сверка 2026-12-20: вики уже включена, клон в <wiki>, есть Home и _Sidebar. Готовые страницы: Configuration, Database, Detection, Development, Guard, Notifications, Recording, Telegram-bot, Telegram-sign-in-for-agents, Tunnel, Web. Задача — дописать недостающие страницы для пользователей и разработчиков и README, а не создавать вики заново.
+<!-- SECTION:NOTES:END -->
