@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T01:25:36Z'
+updated_date: '2026-12-20T01:31:23Z'
 field_updated_at:
   status: '2026-12-20T00:31:00.674Z'
   assignee: '2026-12-20T00:31:00.675Z'
-  content: '2026-12-20T01:25:36.582Z'
+  content: '2026-12-20T01:31:23.062Z'
 labels:
   - infra
 milestone: m-0
@@ -38,6 +38,8 @@ workflow_history:
     checked: {ac: [7]}
   - at: '2026-12-20T01:25:36Z'
     checked: {ac: [1, 3, 4, 5, 6, 8, 9, 11]}
+  - at: '2026-12-20T01:31:23Z'
+    checked: {ac: [10]}
 ---
 
 ## Description
@@ -59,7 +61,7 @@ workflow_history:
 - [x] #7 go2rtc и wg в `stacks/sentinela/` обновляет автопилот инфраструктуры по своим правилам, отдельной проверки стека не нужно
 - [x] #8 Проверка связи из TASK-8 в стеке видит обе камеры через туннель: TCP 554, свежие кадр и звук (перенесено из TASK-8 #1)
 - [x] #9 Живое видео через прокси MSE открывается на sec.mairwunnx.com через туннель Cloudflare (перенесено из TASK-15 #4)
-- [ ] #10 Вход в браузере на sec.mairwunnx.com проходит целиком: Telegram возвращает код, sentinela проверяет id_token и выдаёт сессию; TELEGRAM_LOGIN_SECRET из SENTINELA_TELEGRAM_LOGIN_SECRET (перенесено из TASK-15 #1)
+- [x] #10 Вход в браузере на sec.mairwunnx.com проходит целиком: Telegram возвращает код, sentinela проверяет id_token и выдаёт сессию; TELEGRAM_LOGIN_SECRET из SENTINELA_TELEGRAM_LOGIN_SECRET (перенесено из TASK-15 #1)
 - [x] #11 Первый релиз через release.yml: образ ghcr.io/mairwunnx/sentinela:<версия> для amd64 и arm64 в GHCR, пакет публичный, ship.yml его доставляет (перенесено из TASK-3 #2)
 <!-- AC:END -->
 
@@ -109,4 +111,6 @@ Heartbeat (2026-12-20): владелец согласен. URL проверки 
 - #4: docker stop sentinela-sentinela-1 в 01:18:37 UTC, up = 0, правило sentinela-down firing с 01:21:00, Telegram-уведомление ушло в 01:21:38 (без ошибки у контакт-точки). Старт в 01:23:14, правило снова inactive.
 - #5: процедура Komodo sentinela-backup запущена вручную, успешно: в sentinela-backups репозиторий restic (config, keys, data, index, один снимок), видео там нет.
 - #10 ждёт владельца: открыть https://sec.mairwunnx.com в браузере, нажать вход через Telegram, подтвердить в Telegram, вернуться на сайт — должен открыться интерфейс с ролью admin.
+
+2026-12-20 01:28:13 UTC: владелец вошёл в браузере на sec.mairwunnx.com через Telegram, лог сервера: «Signed in through a browser user_id=… role=admin». Страница после входа — текущая заглушка веба (интерфейс — TASK-16). Остался #2: доставка настоящего push через вебхук — при следующем релизе с ship=true.
 <!-- SECTION:NOTES:END -->
