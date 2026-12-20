@@ -1,0 +1,91 @@
+/* Telegram's theme inside the Mini App, the system's light or dark theme in a browser. */
+:root {
+  color-scheme: light dark;
+  /* Telegram lays sections on its secondary background, as in its own settings. */
+  --bg: var(--tg-theme-secondary-bg-color, light-dark(#f2f3f5, #111316));
+  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, light-dark(#ffffff, #1c1f24)));
+  --secondary: var(--tg-theme-secondary-bg-color, light-dark(#eceef1, #272b31));
+  --text: var(--tg-theme-text-color, light-dark(#15171a, #eef0f3));
+  --hint: var(--tg-theme-hint-color, light-dark(#6b7280, #9aa1ab));
+  --accent: var(--tg-theme-button-color, #2a7de1);
+  --accent-text: var(--tg-theme-button-text-color, #ffffff);
+  --link: var(--tg-theme-link-color, #2a7de1);
+  --danger: var(--tg-theme-destructive-text-color, #e5484d);
+  --ok: #2fa84f;
+  --warn: #e8a23a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.6rem;
+}
+
+button,
+select,
+input,
+a.plain {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  min-height: 2.5rem;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+button.plain,
+a.plain {
+  background: var(--secondary);
+  color: var(--text);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.6rem;
+  min-height: 2.25rem;
+}
+
+button.link {
+  background: none;
+  color: var(--link);
+  padding: 0;
+  min-height: 0;
+}
+
+select,
+input {
+  background: var(--secondary);
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  min-height: 2.25rem;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 1rem;
+  padding: 1rem;
+}
