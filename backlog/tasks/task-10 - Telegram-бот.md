@@ -4,9 +4,9 @@ title: Telegram-бот
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:17:15Z'
+updated_date: '2026-12-20T01:26:37Z'
 field_updated_at:
-  content: '2026-12-20T00:17:15.780Z'
+  content: '2026-12-20T01:26:37.903Z'
 labels:
   - telegram
 milestone: m-0
@@ -67,4 +67,6 @@ workflow_history:
 Проверено cargo run на Маке с токеном бота из secrets.toml, команды — от аккаунта владельца через telegram-mcp в @sentinela_home_bot: язык ru — /disarm в DISARMED → «Не получилось: охрана уже снята.», /mute 5000 → «Не получилось: пауза длится не больше 1440 минут.». Язык es — /disarm → «No se puede: la vigilancia ya está desactivada.», /arm → «Activando: la vigilancia empieza en 19 s.», повторный /arm → «No se puede: la vigilancia ya está activada.», /disarm → «La vigilancia está desactivada.». HTTP: POST /local/disarm — 409 {"error":"the guard is off already"}, pause 5000 — 400.
 
 Отдельный тестовый бот (2026-12-20): владелец решил, что пока не нужен. Когда у стека появится токен бота, запуск на Маке с тем же токеном будет конфликтовать с сервером (long polling) — тогда вернуться к вопросу или останавливать стек на время проверок.
+
+Из TASK-11 (2026-12-20): проверить вживую команду /calibrate в боте и подтверждение порога (критерий #3 TASK-11 ждёт этой проверки).
 <!-- SECTION:NOTES:END -->
