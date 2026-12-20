@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T01:13:54Z'
+updated_date: '2026-12-20T01:18:08Z'
 field_updated_at:
   status: '2026-12-20T00:30:42.228Z'
   assignee: '2026-12-20T00:30:42.228Z'
-  content: '2026-12-20T01:13:54.192Z'
+  content: '2026-12-20T01:18:08.374Z'
 labels:
   - detection
 milestone: m-0
@@ -119,4 +119,6 @@ workflow_history:
 - Находка по ходу (отдельный коммит): go2rtc.url проверялся дважды, в validate и validate_web.
 
 Критерии: отмечены #2, #5, #6, #7. Не отмечены: #1 — нет живой проверки выключателем света; #3 — веб-кнопки нет (TASK-16), команда /calibrate в боте не проверена вживую (запуск бота локально с боевым токеном перебил бы long polling сервера); #4 — детекция работает во всех режимах охраны (ARMING, ARMED, ENTRY_DELAY, ALARM), а не только в ARMING и ARMED, как в тексте критерия: нужен ответ владельца.
+
+2026-12-20, после слияния с TASK-30 в main: связка с поворотом проверена вживую — шаг cam-2 в охране сбрасывает фон детектора, ложных Motion нет (подробности в TASK-30). Сценарий проверки светом для владельца теперь собирает main: /private/tmp/claude-502/s/125665149694/scratchpad/scripts11/light-test.sh.
 <!-- SECTION:NOTES:END -->
