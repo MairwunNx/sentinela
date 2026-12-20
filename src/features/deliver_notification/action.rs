@@ -91,8 +91,28 @@ impl DeliverNotification {
                 format!("{} ({repeat}/{REPEATS})", notification.title.es),
                 format!("{} ({repeat}/{REPEATS})", notification.title.ru),
             );
-            // The picture went with the first message.
+            // Each repeat says why it comes and how to stop it, and the last one says it is the last.
+            let (en, es, ru) = if repeat == REPEATS {
+                (
+                    "The last reminder: the alarm goes on until someone disarms.",
+                    "Último aviso: la alarma sigue hasta que alguien desactive la vigilancia.",
+                    "Последнее напоминание: тревога идёт, пока охрану не снимут.",
+                )
+            } else {
+                (
+                    "Nobody took it yet: “👌 Got it” stops the reminders.",
+                    "Nadie la ha recibido: “👌 Recibido” para los avisos.",
+                    "Тревогу ещё никто не принял: «👌 Принял» остановит напоминания.",
+                )
+            };
+            again.body = Text::new(
+                format!("{}\n\n{en}", notification.body.en),
+                format!("{}\n\n{es}", notification.body.es),
+                format!("{}\n\n{ru}", notification.body.ru),
+            );
+            // The picture went with the first message, and the arrows stay under it: they turn what it shows.
             again.media.clear();
+            again.actions.retain(|action| action.kind != ActionKind::Turn);
             tracing::warn!(repeat, "Nobody acknowledged the alarm: once more");
             self.deliver_all(&again).await;
         }
