@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T00:37:28Z'
+updated_date: '2026-12-20T01:04:39Z'
 field_updated_at:
   status: '2026-12-20T00:31:00.674Z'
   assignee: '2026-12-20T00:31:00.675Z'
-  content: '2026-12-20T00:37:28.272Z'
+  content: '2026-12-20T01:04:39.701Z'
 labels:
   - infra
 milestone: m-0
@@ -93,4 +93,6 @@ Heartbeat (2026-12-20): владелец согласен. URL проверки 
 Ждёт владельца, по порядку: новый секрет SENTINELA_RESTIC_PASSWORD, бакет sentinela-video, релиз 0.1.0 с ship=false и публичный пакет, пуш ветки <infra> и первый deploy стека, вебхук стека, DNS через cloudflare.py. После этого — проверки #2–#5 и #8–#11 на сервере.
 
 #7: .claude/skills/update-deps/SKILL.md в <infra> обновляет image: в stacks/*/compose.yaml и FROM в их Dockerfile (wg, go2rtc, socat, restic, alpine), образ ghcr.io/mairwunnx/sentinela добавлен в «Not yours» — его двигает только ship.yml.
+
+2026-12-20, владелец: согласие на деплой стека, бакет sentinela-video (около $0,30 в месяц сверх бесплатных 10 ГБ R2) подтверждён, камеры переименовать: cam-1 → terrace, cam-2 → hallway.
 <!-- SECTION:NOTES:END -->
