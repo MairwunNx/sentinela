@@ -321,9 +321,21 @@ impl Commands {
     fn open(&self, label: Text) -> Answer {
         let Some(url) = &self.web_url else {
             return Answer::text(Text::new(
-                "The web app has no address yet: set web.public_url.",
-                "La web aún no tiene dirección: pon web.public_url.",
-                "У веб-приложения ещё нет адреса: задайте web.public_url.",
+                "📺 The web app has no address yet. To open it here:\n\n\
+                 1. Publish Sentinela's port 8080 over HTTPS, say, through a Cloudflare Tunnel or a reverse proxy.\n\
+                 2. Put that address in sentinela.toml:\n   [web]\n   public_url = \"https://sec.example.com\"\n\
+                 3. Restart Sentinela, and /live opens the live video.\n\n\
+                 Details: https://github.com/MairwunNx/sentinela/wiki/Web",
+                "📺 La web aún no tiene dirección. Para abrirla aquí:\n\n\
+                 1. Publica el puerto 8080 de Sentinela por HTTPS, por ejemplo con un Cloudflare Tunnel o un proxy inverso.\n\
+                 2. Pon esa dirección en sentinela.toml:\n   [web]\n   public_url = \"https://sec.example.com\"\n\
+                 3. Reinicia Sentinela, y /live abre el vídeo en directo.\n\n\
+                 Detalles: https://github.com/MairwunNx/sentinela/wiki/Web",
+                "📺 У веб-приложения ещё нет адреса. Чтобы открыть его здесь:\n\n\
+                 1. Опубликуйте порт 8080 Sentinela по HTTPS, например через Cloudflare Tunnel или обратный прокси.\n\
+                 2. Впишите этот адрес в sentinela.toml:\n   [web]\n   public_url = \"https://sec.example.com\"\n\
+                 3. Перезапустите Sentinela — и /live откроет живое видео.\n\n\
+                 Подробнее: https://github.com/MairwunNx/sentinela/wiki/Web",
             ));
         };
         let text = Text::new("Opens in Telegram:", "Se abre en Telegram:", "Откроется в Telegram:");
