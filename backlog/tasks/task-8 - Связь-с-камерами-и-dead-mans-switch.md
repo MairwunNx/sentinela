@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:04:10Z'
+updated_date: '2026-12-20T00:13:36Z'
 field_updated_at:
   status: '2026-12-19T23:31:31.368Z'
   assignee: '2026-12-19T23:31:31.368Z'
-  content: '2026-12-20T00:04:10.381Z'
+  content: '2026-12-20T00:13:36.208Z'
 labels:
   - core
   - network
@@ -66,6 +66,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-19T23:48:41Z'
     checked: {ac: [2, 3, 4, 5, 6, 7, 9]}
+  - at: '2026-12-20T00:13:36Z'
+    checked: {ac: [8]}
 ---
 
 ## Description
@@ -85,7 +87,7 @@ workflow_history:
 - [x] #5 Необязательный исходящий пинг на URL из конфига (для healthchecks-подобных сервисов) каждые N секунд, пока сервис жив
 - [x] #6 Состояние связи видно в `/metrics`
 - [x] #7 Код по FAA: сценарий — действие в `features/`, данные — в `entities/`, порты — в `shared/infra/`, `faa-review` без замечаний
-- [ ] #8 После перезапуска сервиса в `ARMED` потоки поднимаются сразу (перенесено из TASK-7 #3: ядро уже сохраняет режим и вызывает подъём потоков)
+- [x] #8 После перезапуска сервиса в `ARMED` потоки поднимаются сразу (перенесено из TASK-7 #3: ядро уже сохраняет режим и вызывает подъём потоков)
 - [x] #9 Собственный перезапуск сервиса (метка штатной остановки из ядра) не поднимает dead man's switch (перенесено из TASK-7 #7)
 <!-- AC:END -->
 
@@ -135,6 +137,15 @@ workflow_history:
 - Текст полного обрыва без роутера — «Every camera has been silent…», с роутером — «Every camera and the router…».
 - Проверено cargo run (конфиг в scratchpad, check 2 с, lost 10 с, cam-a = 192.0.2.10, cam-b и cam-c — локальные TCP-слушатели, вебхук на локальный приёмник): DISARMED 16 с и после disarm — ни одного POST. ARMED: warning «Camera cam-a is lost», после остановки cam-b и cam-c — critical «No link to the home», после возврата — close/info «The link to the home is back… after 16 s» с тем же ключом. Под паузой 30 мин: потеря и возврат cam-c — только в логе («Notifications are paused»), полный обрыв и возврат — дошли. Второй прогон с language = "ru": «Камера cam-a пропала», «Нет связи с домом / Все камеры молчат уже 12 с…», «Связь с домом вернулась».
 - Telegram в этом прогоне не проверен: бинарник на Маке не смог открыть TCP к api.telegram.org (таймаут connect 11 с и в getUpdates, и в sendMessage), хотя curl из той же оболочки доходит. Похоже на ограничение среды запуска, а не на код — проверить в стеке.
+
+Проверка вживую 2026-12-20, 00:09–00:13 UTC (ответ на Q1 — «поднять»): настоящий go2rtc — образ alexxit/go2rtc:1.11.0 в Docker Desktop на Маке, потоки как в deploy/compose.yaml (cam-1, cam-1-sub, cam-2, cam-2-sub), конфиг смонтирован только для чтения, как в стеке. Виртуальная машина Docker Desktop не видит домашнюю сеть (dial tcp …:554: i/o timeout, и с --network host тоже), поэтому go2rtc ходил к камерам через TCP-реле на Маке (127.0.0.1:15541 и 15542 → 554 камер), RTSP шёл по TCP без изменений. cargo run с go2rtc.url на этот go2rtc, check 5 с, lost 15 с, exit delay 20 с.
+- arm → ARMING: «Streams start», PUT preload всех четырёх потоков. go2rtc отвечает 500 «read-only file system» (пишет конфиг после открытия), поток при этом открыт — sentinela это учитывает. В /api/preload — четыре потребителя preload с видео H.264 (2304×1296 и 1280×720) и звуком pcm_alaw 8 кГц.
+- Счётчики пакетов растут: cam-1 видео 1290 → 2605, звук 137 → 281 за 10 с, cam-2 1262 → 2573 и 136 → 280. sentinela_camera_frame_age_seconds — 0 у обеих.
+- Найдена и исправлена ошибка: go2rtc 1.11 называет кодеки по FFmpeg (pcm_alaw, h264) и пишет codec_type, а разбор знал только PCMA/H264 — звук не считался, sentinela_camera_sound_age_seconds оставался NaN. Теперь тип берётся из codec_type: после исправления sound_age 0 у обеих камер.
+- Штатная остановка (SIGTERM) в ARMED — «Streams stay open over the restart», preload остался. Затем go2rtc перезапущен (preload пуст), sentinela запущена в ARMED: «Guard resumed mode=ARMED», «Streams start» в ту же миллисекунду, при первом опросе (не позже 4 с после старта) в preload все четыре потока, через 12 с frame_age и sound_age — 0. Критерий #8 доказан.
+- disarm → «Streams stop», /api/preload — {}, у потоков нет продюсеров.
+- Пока камеры были недоступны из Docker, сработал настоящий dead man's switch: «No link or no power at home: every camera is silent for 20 s» (critical), затем «The link home is back after 34 s» — уведомления ушли владельцу в Telegram.
+- Не проверено: TCP 554 через сам туннель (нужна sentinela в стеке, TASK-3/TASK-14).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
@@ -153,6 +164,10 @@ workflow_history:
 Asked 2026-12-19T23:48:41Z by @claude
 
 > Проверить go2rtc и туннель вживую — нужно ваше согласие на одно из: (а) запустить на Маке закреплённый образ alexxit/go2rtc:1.11.0 против камер (автопроверка заблокировала запуск скачанного бинарника) — рекомендую; (б) вызвать PUT и DELETE /api/preload в go2rtc на сервере (камеры начнут стримить на сервер на минуту); (в) отложить до выкладки sentinela в стек (TASK-3).
+
+Answered 2026-12-20T00:13:36Z by @MairwunNx
+
+> а) — поднять alexxit/go2rtc:1.11.0 на Маке против камер. Сделано 2026-12-20, результаты в notes.
 
 ### Q2
 

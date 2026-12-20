@@ -156,8 +156,15 @@ enum Kind {
     Other,
 }
 
-/// go2rtc writes a codec as text, `H264` or `PCMA/8000`, or as an object with `codec_name` in some builds.
+/// go2rtc writes a codec as text, `H264` or `PCMA/8000`, or as an object with `codec_name` and, in 1.11,
+/// `codec_type`.
 fn codec_kind(codec: &Value) -> Kind {
+    // go2rtc 1.11 names the type beside FFmpeg's codec name (pcm_alaw, h264): the type settles it.
+    match codec.get("codec_type").and_then(Value::as_str) {
+        Some("video") => return Kind::Video,
+        Some("audio") => return Kind::Audio,
+        _ => {}
+    }
     let name = codec.as_str().or_else(|| codec.get("codec_name").and_then(Value::as_str)).unwrap_or("");
     match name.split('/').next().unwrap_or("").to_ascii_uppercase().as_str() {
         "H264" | "H265" | "VP8" | "VP9" | "AV1" | "JPEG" | "RAW" => Kind::Video,
