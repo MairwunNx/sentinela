@@ -1,42 +1,79 @@
 //! The Telegram channel on frankenstein: alerts out, commands and button presses in through long polling, so no
 //! port opens. Telegram's code lives here and nowhere else.
 
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use frankenstein::AsyncTelegramApi;
 use frankenstein::client_reqwest::Bot;
+use frankenstein::input_media::{InputMediaPhoto, MediaGroupInputMedia};
 use frankenstein::methods::{
-    AnswerCallbackQueryParams, EditMessageCaptionParams, EditMessageTextParams, GetUpdatesParams, SendMessageParams, SendPhotoParams,
-    SendVideoParams,
+    AnswerCallbackQueryParams, EditMessageCaptionParams, EditMessageTextParams, GetUpdatesParams, SendAudioParams, SendMediaGroupParams,
+    SendMessageParams, SendPhotoParams, SendVideoParams, SetChatMenuButtonParams, SetMyCommandsParams,
 };
-use frankenstein::types::{AllowedUpdate, InlineKeyboardButton, InlineKeyboardMarkup, MaybeInaccessibleMessage, ReplyMarkup};
+use frankenstein::types::{
+    AllowedUpdate, BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MaybeInaccessibleMessage, MenuButton,
+    MenuButtonWebApp, ReplyKeyboardMarkup, ReplyMarkup, WebAppInfo,
+};
 use frankenstein::updates::{Update, UpdateContent};
 use frankenstein::{Error, ParseMode};
 use tokio::sync::{mpsc, oneshot};
 
-use super::command::{Inbound, Input};
-use super::model::{Capabilities, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending, Severity};
+use super::command::{Attachment, AttachmentKind, Button, Inbound, Input, Part, Reply};
+use super::model::{Capabilities, Language, MediaKind, Notification, Notifier, NotifyError, Recipient, Sending, Severity, Text};
+use crate::shared::lib::crypto::random_token;
 
 /// Telegram's limits: a photo up to 10 MB, any other file up to 50 MB, a caption up to 1024 characters.
 const PHOTO_BYTES: u64 = 10 * 1024 * 1024;
 const FILE_BYTES: u64 = 50 * 1024 * 1024;
 const CAPTION_CHARS: usize = 1024;
-/// How long a command may take before the sender hears nothing back.
-const REPLY_WAIT: Duration = Duration::from_secs(30);
+/// Photos in one album.
+const ALBUM: usize = 10;
+/// How long a command may take before the sender hears nothing back: a clip takes the longest.
+const REPLY_WAIT: Duration = Duration::from_secs(120);
 
 /// The bot. It never prints its token: the client's errors drop the URL that holds it.
 pub struct Telegram {
     bot: Bot,
+    /// Where a file waits for its upload: frankenstein uploads from a path.
+    scratch: PathBuf,
 }
 
 impl Telegram {
-    pub fn new(token: &str) -> Self {
-        Self { bot: Bot::new(token) }
+    pub fn new(token: &str, scratch: PathBuf) -> Self {
+        Self { bot: Bot::new(token), scratch }
+    }
+
+    /// Shows the commands in the menu of every chat, each in the language of the user's Telegram, and with `app`
+    /// the menu button that opens the web app.
+    pub async fn prepare(&self, commands: &[(&str, &str, Text)], app: Option<(Text, String)>) {
+        for language in [None, Some(Language::En), Some(Language::Es), Some(Language::Ru)] {
+            let list = commands
+                .iter()
+                .map(|(name, _, about)| BotCommand::builder().command(*name).description(about.get(language.unwrap_or_default())).build())
+                .collect();
+            let params = SetMyCommandsParams::builder()
+                .commands(list)
+                .maybe_language_code(language.map(|language| language.as_str().to_owned()))
+                .build();
+            if let Err(error) = self.bot.set_my_commands(&params).await {
+                tracing::warn!("Telegram: can't set the commands' menu: {}", describe(&error));
+            }
+        }
+        let menu = match app {
+            Some((label, url)) => MenuButton::WebApp(MenuButtonWebApp { text: label.en.clone(), web_app: WebAppInfo { url } }),
+            None => MenuButton::Commands,
+        };
+        let params = SetChatMenuButtonParams::builder().menu_button(menu).build();
+        if let Err(error) = self.bot.set_chat_menu_button(&params).await {
+            tracing::warn!("Telegram: can't set the menu button: {}", describe(&error));
+        }
     }
 
     /// Reads commands and presses until the task stops, and hands each to `inbox`. Who may send what is the app's
     /// call: here every update goes in with its sender.
-    pub async fn listen(&self, inbox: mpsc::Sender<Inbound>) {
+    pub async fn listen(self: Arc<Self>, inbox: mpsc::Sender<Inbound>) {
         let mut offset: Option<i64> = None;
         loop {
             let params = GetUpdatesParams::builder()
@@ -59,61 +96,248 @@ impl Telegram {
         }
     }
 
-    async fn take(&self, update: Update, inbox: &mpsc::Sender<Inbound>) {
+    async fn take(self: &Arc<Self>, update: Update, inbox: &mpsc::Sender<Inbound>) {
         match update.content {
             UpdateContent::Message(message) => {
+                // A command, or the label of a key of the keyboard under the chat.
                 let (Some(text), Some(from)) = (message.text.clone(), message.from.as_ref()) else { return };
-                if !text.starts_with('/') {
-                    return;
-                }
                 let (reply, answer) = oneshot::channel();
-                let inbound = Inbound { channel: "telegram", sender: from.id.to_string(), input: Input::Text(text), reply };
+                let inbound = Inbound {
+                    channel: "telegram",
+                    sender: from.id.to_string(),
+                    username: from.username.clone(),
+                    input: Input::Text(text),
+                    reply,
+                };
                 if inbox.send(inbound).await.is_err() {
                     return;
                 }
-                let (bot, chat) = (self.bot.clone(), message.chat.id);
+                let (telegram, chat) = (self.clone(), message.chat.id);
                 tokio::spawn(async move {
-                    let Ok(Ok(text)) = tokio::time::timeout(REPLY_WAIT, answer).await else { return };
-                    let params = SendMessageParams::builder().chat_id(chat).text(text).build();
-                    if let Err(error) = bot.send_message(&params).await {
-                        tracing::warn!("Telegram: can't answer a command: {}", describe(&error));
+                    let Ok(Ok(reply)) = tokio::time::timeout(REPLY_WAIT, answer).await else { return };
+                    for part in &reply.answer.parts {
+                        telegram.send_part(chat, part, reply.language).await;
                     }
                 });
             }
             UpdateContent::CallbackQuery(query) => {
                 let Some(data) = query.data.clone() else { return };
                 let (reply, answer) = oneshot::channel();
-                let inbound = Inbound { channel: "telegram", sender: query.from.id.to_string(), input: Input::Button(data), reply };
+                let inbound = Inbound {
+                    channel: "telegram",
+                    sender: query.from.id.to_string(),
+                    username: query.from.username.clone(),
+                    input: Input::Button(data),
+                    reply,
+                };
                 if inbox.send(inbound).await.is_err() {
                     return;
                 }
-                let bot = self.bot.clone();
+                let telegram = self.clone();
                 let id = query.id.clone();
-                let chat = match &query.message {
-                    Some(MaybeInaccessibleMessage::Message(message)) => Some(message.chat.id),
-                    Some(MaybeInaccessibleMessage::InaccessibleMessage(message)) => Some(message.chat.id),
+                let pressed = match &query.message {
+                    Some(MaybeInaccessibleMessage::Message(message)) => Some((message.chat.id, message.message_id)),
+                    Some(MaybeInaccessibleMessage::InaccessibleMessage(message)) => Some((message.chat.id, message.message_id)),
                     None => None,
                 };
                 tokio::spawn(async move {
-                    let text = match tokio::time::timeout(REPLY_WAIT, answer).await {
-                        Ok(Ok(text)) => text,
-                        _ => return,
-                    };
-                    // A toast holds 200 characters: a longer answer goes to the chat.
-                    let toast = if text.chars().count() <= 200 { Some(text.clone()) } else { None };
-                    let params = AnswerCallbackQueryParams::builder().callback_query_id(id).maybe_text(toast.clone()).build();
-                    if let Err(error) = bot.answer_callback_query(&params).await {
-                        tracing::warn!("Telegram: can't answer a press: {}", describe(&error));
-                    }
-                    if let (None, Some(chat)) = (toast, chat) {
-                        let params = SendMessageParams::builder().chat_id(chat).text(text).build();
-                        let _ = bot.send_message(&params).await;
-                    }
+                    let Ok(Ok(reply)) = tokio::time::timeout(REPLY_WAIT, answer).await else { return };
+                    telegram.answer_press(id, pressed, reply).await;
                 });
             }
             _ => {}
         }
     }
+
+    /// A short answer with nothing else shows as a toast. An answer that edits rewrites the pressed message with
+    /// its first part, and the rest comes as new messages.
+    async fn answer_press(&self, id: String, pressed: Option<(i64, i32)>, reply: Reply) {
+        let Reply { answer, language } = reply;
+        let mut parts = answer.parts.iter();
+        let only = match answer.parts.as_slice() {
+            [part] if part.files.is_empty() && part.buttons.is_empty() && part.keyboard.is_empty() && !answer.edit => {
+                Some(part.text.get(language))
+            }
+            _ => None,
+        };
+        // A toast holds 200 characters: a longer answer goes to the chat.
+        let toast = only.filter(|text| text.chars().count() <= 200).map(str::to_owned);
+        let params = AnswerCallbackQueryParams::builder().callback_query_id(id).maybe_text(toast.clone()).build();
+        if let Err(error) = self.bot.answer_callback_query(&params).await {
+            tracing::warn!("Telegram: can't answer a press: {}", describe(&error));
+        }
+        if toast.is_some() {
+            return;
+        }
+        let Some((chat, message_id)) = pressed else { return };
+        if answer.edit
+            && let Some(first) = answer.parts.first().filter(|part| part.files.is_empty())
+        {
+            parts.next();
+            let params = EditMessageTextParams::builder()
+                .chat_id(chat)
+                .message_id(message_id)
+                .text(first.text.get(language))
+                .maybe_reply_markup(buttons(&first.buttons, language))
+                .build();
+            match self.bot.edit_message_text(&params).await {
+                Ok(_) => {}
+                Err(Error::Api(response)) if response.description.contains("message is not modified") => {}
+                Err(error) => tracing::warn!("Telegram: can't rewrite the pressed message: {}", describe(&error)),
+            }
+        }
+        for part in parts {
+            self.send_part(chat, part, language).await;
+        }
+    }
+
+    /// One part of an answer: a photo, a clip, or a sound with the text as its caption, an album of photos with the
+    /// text after it, or a plain message.
+    async fn send_part(&self, chat: i64, part: &Part, language: Language) {
+        let text = part.text.get(language).to_owned();
+        let markup = markup(part, language);
+        let single = match part.files.as_slice() {
+            [file] if text.chars().count() <= CAPTION_CHARS => Some(file),
+            _ => None,
+        };
+        let result = match single {
+            Some(file) => self.send_file(chat, file, text, markup).await,
+            None => {
+                for album in part.files.chunks(ALBUM) {
+                    self.send_album(chat, album).await;
+                }
+                if text.is_empty() {
+                    return;
+                }
+                let params = SendMessageParams::builder().chat_id(chat).text(text).maybe_reply_markup(markup).build();
+                self.bot.send_message(&params).await.map(|_| ())
+            }
+        };
+        if let Err(error) = result {
+            tracing::warn!("Telegram: can't answer a command: {}", describe(&error));
+        }
+    }
+
+    async fn send_file(&self, chat: i64, file: &Attachment, text: String, markup: Option<ReplyMarkup>) -> Result<(), Error> {
+        let path = match self.stage(file).await {
+            Ok(path) => path,
+            Err(error) => {
+                tracing::warn!("Telegram: can't stage {}: {error}", file.name);
+                return Ok(());
+            }
+        };
+        let sent = match file.kind {
+            AttachmentKind::Photo => {
+                let params = SendPhotoParams::builder().chat_id(chat).photo(path.clone()).caption(text).maybe_reply_markup(markup).build();
+                self.bot.send_photo(&params).await.map(|_| ())
+            }
+            AttachmentKind::Video => {
+                let params = SendVideoParams::builder()
+                    .chat_id(chat)
+                    .video(path.clone())
+                    .caption(text)
+                    .supports_streaming(true)
+                    .maybe_reply_markup(markup)
+                    .build();
+                self.bot.send_video(&params).await.map(|_| ())
+            }
+            AttachmentKind::Audio => {
+                let params = SendAudioParams::builder()
+                    .chat_id(chat)
+                    .audio(path.clone())
+                    .caption(text)
+                    .title(file.name.clone())
+                    .performer("Sentinela")
+                    .maybe_reply_markup(markup)
+                    .build();
+                self.bot.send_audio(&params).await.map(|_| ())
+            }
+        };
+        forget(&path).await;
+        sent
+    }
+
+    /// Up to 10 photos as one album, each captioned with its name.
+    async fn send_album(&self, chat: i64, files: &[Attachment]) {
+        let mut staged = Vec::new();
+        for file in files {
+            match self.stage(file).await {
+                Ok(path) => staged.push((file, path)),
+                Err(error) => tracing::warn!("Telegram: can't stage {}: {error}", file.name),
+            }
+        }
+        let media = staged
+            .iter()
+            .map(|(file, path)| {
+                let caption = file.name.rsplit_once('.').map_or(file.name.as_str(), |(stem, _)| stem).to_owned();
+                MediaGroupInputMedia::Photo(InputMediaPhoto::builder().media(path.clone()).caption(caption).build())
+            })
+            .collect();
+        let params = SendMediaGroupParams::builder().chat_id(chat).media(media).build();
+        if let Err(error) = self.bot.send_media_group(&params).await {
+            tracing::warn!("Telegram: can't send an album: {}", describe(&error));
+        }
+        for (_, path) in &staged {
+            forget(path).await;
+        }
+    }
+
+    /// Writes a file where the upload reads it, under a name nobody else takes.
+    async fn stage(&self, file: &Attachment) -> Result<PathBuf, String> {
+        let folder = self.scratch.join(random_token(8));
+        tokio::fs::create_dir_all(&folder).await.map_err(|error| error.to_string())?;
+        let path = folder.join(&file.name);
+        tokio::fs::write(&path, &file.bytes).await.map_err(|error| error.to_string())?;
+        Ok(path)
+    }
+}
+
+/// Deletes a staged file and its folder.
+async fn forget(path: &std::path::Path) {
+    if let Some(folder) = path.parent() {
+        let _ = tokio::fs::remove_dir_all(folder).await;
+    }
+}
+
+/// The buttons under a part, or else the keyboard it brings.
+fn markup(part: &Part, language: Language) -> Option<ReplyMarkup> {
+    if let Some(buttons) = buttons(&part.buttons, language) {
+        return Some(ReplyMarkup::InlineKeyboardMarkup(buttons));
+    }
+    if part.keyboard.is_empty() {
+        return None;
+    }
+    let keyboard = part
+        .keyboard
+        .iter()
+        .map(|row| row.iter().map(|label| KeyboardButton::builder().text(label.get(language)).build()).collect())
+        .collect();
+    Some(ReplyMarkup::ReplyKeyboardMarkup(
+        ReplyKeyboardMarkup::builder().keyboard(keyboard).is_persistent(true).resize_keyboard(true).build(),
+    ))
+}
+
+/// The rows of buttons of an answer: a press brings back its signed payload, an `Open` starts the web app.
+fn buttons(rows: &[Vec<Button>], language: Language) -> Option<InlineKeyboardMarkup> {
+    if rows.is_empty() {
+        return None;
+    }
+    let rows = rows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|button| match button {
+                    Button::Press { label, payload } => {
+                        InlineKeyboardButton::builder().text(label.get(language)).callback_data(payload.clone()).build()
+                    }
+                    Button::Open { label, url } => {
+                        InlineKeyboardButton::builder().text(label.get(language)).web_app(WebAppInfo { url: url.clone() }).build()
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    Some(InlineKeyboardMarkup::builder().inline_keyboard(rows).build())
 }
 
 impl Notifier for Telegram {
@@ -278,7 +502,12 @@ fn describe(error: &Error) -> String {
 }
 
 fn failure(error: &Error) -> NotifyError {
-    let message = format!("Telegram: {}", describe(error));
+    let message = match error {
+        Error::Api(response) if response.error_code == 403 || response.description.contains("chat not found") => {
+            format!("Telegram: can't receive notifications, no /start yet or the bot is blocked ({})", response.description)
+        }
+        _ => format!("Telegram: {}", describe(error)),
+    };
     match error {
         Error::Api(response) => NotifyError {
             message,

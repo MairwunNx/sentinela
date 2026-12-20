@@ -1,3 +1,4 @@
+pub mod acknowledge_alarm;
 pub mod advance_mode;
 pub mod arm;
 pub mod authenticate;
@@ -18,9 +19,11 @@ pub mod health;
 pub mod keep_signing_key;
 pub mod list_cameras;
 pub mod list_incidents;
+pub mod list_recipients;
 pub mod list_recordings;
 pub mod pause_alerts;
 pub mod pin_recordings;
+pub mod recognize_sender;
 pub mod record_video;
 pub mod report_event;
 pub mod resume_guard;

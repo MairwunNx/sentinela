@@ -8,6 +8,6 @@ mod outbox;
 pub mod telegram;
 pub mod webhook;
 
-pub use command::{Command, Inbound, Input, Permission};
+pub use command::{Answer, Attachment, AttachmentKind, Button, Command, Inbound, Input, Part, Reply};
 pub use model::{Action, ActionKind, Language, Media, MediaKind, Notification, Notifier, NotifyError, Recipient, Severity, Text};
 pub use outbox::{Outbox, OutboxReceiver, outbox};

@@ -5,7 +5,6 @@ use super::db::queries;
 use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::camera::Camera;
 use crate::entities::segment::{Segment, Stream};
-use crate::entities::session::SignedIn;
 use crate::shared::infra::bucket::Bucket;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::remux::Remux;
@@ -43,7 +42,8 @@ impl ExportClip {
         Self { db, cameras, bucket, queue, scratch, remux }
     }
 
-    pub async fn run(&self, signed_in: &SignedIn, camera: &str, from: i64, to: i64) -> Result<Clip, AppError> {
+    /// `user` is who asked on that channel: a Telegram ID for the bot and the web app.
+    pub async fn run(&self, actor: Actor, user: &str, camera: &str, from: i64, to: i64) -> Result<Clip, AppError> {
         if !self.cameras.iter().any(|known| known.name == camera) {
             return Err(AppError::NotFound(format!("no camera {camera}")));
         }
@@ -57,9 +57,8 @@ impl ExportClip {
         } else {
             (Stream::Sub, queries::of_stream(&mut tx, camera, Stream::Sub, from, to).await?)
         };
-        let detail = Some(format!("{camera} {} {from}–{to}, user {}", stream.as_str(), signed_in.user_id));
-        audit::create(&mut tx, &AuditEntry { at: now_ms(), actor: Actor::Web, action: "clip", from_mode: None, to_mode: None, detail })
-            .await?;
+        let detail = Some(format!("{camera} {} {from}–{to}, user {user}", stream.as_str()));
+        audit::create(&mut tx, &AuditEntry { at: now_ms(), actor, action: "clip", from_mode: None, to_mode: None, detail }).await?;
         tx.commit().await?;
 
         // A reconnection brings a new init: the clip keeps to the first one's segments.
@@ -89,7 +88,7 @@ impl ExportClip {
             from: segments.first().map_or(from, |segment| segment.started_at),
             to: segments.last().map_or(to, |segment| segment.started_at + segment.duration_ms),
         };
-        tracing::info!(camera, stream = stream.as_str(), bytes = clip.bytes.len(), user_id = signed_in.user_id, "Clip exported");
+        tracing::info!(camera, stream = stream.as_str(), bytes = clip.bytes.len(), actor = actor.as_str(), user, "Clip exported");
         Ok(clip)
     }
 

@@ -7,4 +7,5 @@ mod model;
 
 pub use dal::{list, replace};
 pub use lib::effective::{Triggers, effective};
+pub use lib::view::view;
 pub use model::{CAN_TRIGGER, MIGRATIONS};

@@ -269,9 +269,9 @@ fn notification(rows: &[Calibration], thresholds: &[(String, f64)], at: i64) -> 
             }
         }
     }
-    en.push("Apply the suggestion with /calibrate apply, or set your own in the web app.".into());
-    es.push("Aplica la sugerencia con /calibrate apply o pon tu propio umbral en la web.".into());
-    ru.push("Примените предложение командой /calibrate apply или задайте свой порог в вебе.".into());
+    en.push("Open /calibrate to take the suggestion or set your own: /calibrate <camera> <dB>.".into());
+    es.push("Abre /calibrate para aplicar la sugerencia o pon la tuya: /calibrate <cámara> <dB>.".into());
+    ru.push("Откройте /calibrate, чтобы принять предложение, или задайте свой порог: /calibrate <камера> <дБ>.".into());
     Notification::new(
         Severity::Info,
         Text::new("Calibration done", "Calibración terminada", "Калибровка готова"),

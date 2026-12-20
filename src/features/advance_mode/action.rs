@@ -85,7 +85,7 @@ impl AdvanceMode {
                 );
                 // The entry delay's alert turns into the alarm: the same incident.
                 notification.incident = Some(arming::incident_key(from.since));
-                notification.actions = arming::intrusion_buttons(&self.signer, now);
+                notification.actions = arming::intrusion_buttons(&self.signer, now, from.since, true);
                 notification
             }
             _ => return Ok(Some(to)),

@@ -9,9 +9,11 @@ use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
 use crate::entities::segment::{Stream, UsageBoard};
 use crate::entities::{
-    alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold, user_language,
+    alarm_ack, alarm_trigger, arming, audit, calibration, chat_user, delivery, event, incident, segment, service_state, session,
+    sound_threshold, user_language,
 };
 use crate::features::{
+    acknowledge_alarm::AcknowledgeAlarm,
     advance_mode::AdvanceMode,
     arm::Arm,
     authenticate::Authenticate,
@@ -26,14 +28,16 @@ use crate::features::{
     disarm::Disarm,
     export_clip::ExportClip,
     finish_browser_sign_in::FinishBrowserSignIn,
-    handle_event::HandleEvent,
+    handle_event::{HandleEvent, Pictures},
     health::CheckHealth,
     keep_signing_key::KeepSigningKey,
     list_cameras::ListCameras,
     list_incidents::ListIncidents,
+    list_recipients::ListRecipients,
     list_recordings::ListRecordings,
     pause_alerts::PauseAlerts,
     pin_recordings::PinRecordings,
+    recognize_sender::RecognizeSender,
     record_video::{RecordVideo, Target},
     report_event::ReportEvent,
     resume_guard::ResumeGuard,
@@ -51,14 +55,14 @@ use crate::features::{
     snapshot_database::SnapshotDatabase,
     stop_service::StopService,
     store_recordings::{Limits, StoreRecordings},
-    take_snapshot::TakeSnapshot,
+    take_snapshot::{CameraButtons, TakeSnapshot},
     turn_camera::TurnCamera,
     watch_live::WatchLive,
 };
 use crate::shared::api::rate_limit::Limit;
 use crate::shared::infra::activity::Activity;
 use crate::shared::infra::bucket::Bucket;
-use crate::shared::infra::config::{self, AlarmTrigger, Config, TelegramRole};
+use crate::shared::infra::config::{self, AlarmTrigger, Config};
 use crate::shared::infra::db::{self, Backend, Db};
 use crate::shared::infra::detector::Detector;
 use crate::shared::infra::detector::onnx::OnnxDetector;
@@ -69,7 +73,7 @@ use crate::shared::infra::media::Media;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
-use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
+use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Recipient, outbox};
 use crate::shared::infra::onvif::Onvif;
 use crate::shared::infra::remux::Remux;
 use crate::shared::infra::scene::SceneChanges;
@@ -80,7 +84,7 @@ use crate::shared::infra::telegram_login::TelegramOidc;
 use crate::shared::lib::rate_limit::RateLimit;
 use crate::shared::lib::sign::Signer;
 
-use super::commands::{Commands, Senders};
+use super::commands::Commands;
 
 /// Sign-in attempts in a minute: from one address, and from all together.
 const SIGN_INS_PER_ADDRESS: u32 = 10;
@@ -109,6 +113,8 @@ pub struct Container {
     pub inbox: Option<mpsc::Receiver<Inbound>>,
     pub inbox_sender: mpsc::Sender<Inbound>,
     pub telegram: Option<Arc<Telegram>>,
+    /// Who of `telegram.users` notifications reach: the start logs those they don't.
+    pub list_recipients: Arc<ListRecipients>,
     pub authenticate: Arc<Authenticate>,
     pub sign_in_mini_app: Arc<SignInMiniApp>,
     pub begin_browser_sign_in: Arc<BeginBrowserSignIn>,
@@ -158,9 +164,11 @@ impl Container {
         let db = Db::connect(url, password).await.map_err(|error| format!("Can't open the database: {error}"))?;
         let migrations: Vec<&db::Migration> = [
             &arming::MIGRATIONS[..],
+            &alarm_ack::MIGRATIONS[..],
             &alarm_trigger::MIGRATIONS[..],
             &audit::MIGRATIONS[..],
             &calibration::MIGRATIONS[..],
+            &chat_user::MIGRATIONS[..],
             &event::MIGRATIONS[..],
             &delivery::MIGRATIONS[..],
             &incident::MIGRATIONS[..],
@@ -207,20 +215,19 @@ impl Container {
             .as_ref()
             .map(|token| token.expose().trim())
             .filter(|token| !token.is_empty())
-            .map(|token| Arc::new(Telegram::new(token)));
+            .map(|token| Arc::new(Telegram::new(token, PathBuf::from(&config.storage.data_dir).join("telegram"))));
         let mut routes = Vec::new();
-        let mut senders = Senders::new();
         for user in &config.telegram.users {
-            let Some(id) = user.id else { continue };
             let language = user.language.unwrap_or(notify.language);
-            let permission = match user.role {
-                TelegramRole::Admin => Permission::Control,
-                TelegramRole::Viewer => Permission::Watch,
+            // A username stands for the ID it binds to at the first word: the delivery looks it up.
+            let address = match (user.id, &user.username) {
+                (Some(id), _) => id.to_string(),
+                (None, Some(name)) => format!("@{name}"),
+                (None, None) => continue,
             };
-            senders.insert(("telegram", id.to_string()), (permission, language));
             if let Some(telegram) = &telegram {
                 let channel: Arc<dyn Notifier> = telegram.clone();
-                routes.push(Route { channel, recipient: Recipient { address: id.to_string(), language }, min_severity: user.min_severity });
+                routes.push(Route { channel, recipient: Recipient { address, language }, min_severity: user.min_severity });
             }
         }
         if telegram.is_none() && !config.telegram.users.is_empty() {
@@ -355,16 +362,6 @@ impl Container {
         ));
         let set_sound_threshold = Arc::new(SetSoundThreshold::new(db.clone(), &watched));
         let show_calibration = Arc::new(ShowCalibration::new(db.clone(), &watched, detection.sound_threshold_db));
-        let commands = Arc::new(Commands {
-            arm: arm.clone(),
-            disarm: disarm.clone(),
-            pause_alerts: pause_alerts.clone(),
-            show_mode: show_mode.clone(),
-            calibrate_sound: calibrate_sound.clone(),
-            set_sound_threshold: set_sound_threshold.clone(),
-            signer: signer.clone(),
-            senders,
-        });
         let users = config.telegram.users.clone();
         let session_ttl_ms = i64::from(config.web.session_days) * 86_400_000;
         let oidc = match (&config.telegram.bot_token, &config.telegram.login_secret, &config.web.public_url) {
@@ -398,6 +395,43 @@ impl Container {
         };
         let retention_ms = i64::from(storage.incident_retention_days) * 86_400_000;
         let usage = Arc::new(UsageBoard::default());
+        let take_snapshot = Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone()));
+        let turn_camera = Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone()));
+        let export_clip = Arc::new(ExportClip::new(
+            db.clone(),
+            cameras.clone(),
+            bucket.clone(),
+            queue.clone(),
+            data_dir.join("clips"),
+            Arc::new(Remux::new("ffmpeg")),
+        ));
+        let show_alarm_triggers = Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone()));
+        let set_alarm_triggers = Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone()));
+        let list_recipients = Arc::new(ListRecipients::new(db.clone(), users.clone()));
+        let choose_language = Arc::new(ChooseLanguage::new(db.clone()));
+        let commands = Arc::new(Commands {
+            recognize_sender: Arc::new(RecognizeSender::new(db.clone(), users.clone(), notify.language, outbox.clone())),
+            choose_language: choose_language.clone(),
+            list_recipients: list_recipients.clone(),
+            acknowledge_alarm: Arc::new(AcknowledgeAlarm::new(db.clone(), outbox.clone(), signer.clone())),
+            arm: arm.clone(),
+            disarm: disarm.clone(),
+            pause_alerts: pause_alerts.clone(),
+            show_mode: show_mode.clone(),
+            calibrate_sound: calibrate_sound.clone(),
+            show_calibration: show_calibration.clone(),
+            set_sound_threshold: set_sound_threshold.clone(),
+            show_alarm_triggers: show_alarm_triggers.clone(),
+            set_alarm_triggers: set_alarm_triggers.clone(),
+            take_snapshot: take_snapshot.clone(),
+            export_clip: export_clip.clone(),
+            turn_camera: turn_camera.clone(),
+            signer: signer.clone(),
+            cameras: watched.iter().map(|camera| CameraButtons { name: camera.name.clone(), ptz: camera.ptz }).collect(),
+            web_url: config.web.public_url.clone(),
+            calibration_minutes: detection.calibration_minutes,
+        });
+        let pictures = go2rtc.clone().map(|go2rtc| Pictures { go2rtc, cameras: watched.clone(), folder: data_dir.join("alerts") });
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -410,23 +444,16 @@ impl Container {
             )),
             begin_browser_sign_in: Arc::new(BeginBrowserSignIn::new(oidc.clone())),
             show_me: Arc::new(ShowMe::new(db.clone(), users.clone(), notify.language, oidc.is_some())),
-            choose_language: Arc::new(ChooseLanguage::new(db.clone())),
+            choose_language,
             finish_browser_sign_in: Arc::new(FinishBrowserSignIn::new(db.clone(), oidc, users, session_ttl_ms)),
             sign_out: Arc::new(SignOut::new(db.clone())),
             list_cameras: Arc::new(ListCameras::new(cameras.clone())),
             list_incidents: Arc::new(ListIncidents::new(db.clone())),
-            take_snapshot: Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone())),
-            turn_camera: Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone())),
+            take_snapshot,
+            turn_camera,
             watch_live: Arc::new(WatchLive::new(db.clone(), cameras.clone(), go2rtc)),
             list_recordings: Arc::new(ListRecordings::new(db.clone())),
-            export_clip: Arc::new(ExportClip::new(
-                db.clone(),
-                cameras,
-                bucket.clone(),
-                queue.clone(),
-                data_dir.join("clips"),
-                Arc::new(Remux::new("ffmpeg")),
-            )),
+            export_clip,
             pin_recordings: Arc::new(PinRecordings::new(db.clone(), retention_ms)),
             record_video,
             store_recordings: Arc::new(StoreRecordings::new(
@@ -449,10 +476,18 @@ impl Container {
             disarm,
             pause_alerts,
             show_mode,
-            show_alarm_triggers: Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone())),
-            set_alarm_triggers: Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone())),
+            show_alarm_triggers,
+            set_alarm_triggers,
             advance_mode: Arc::new(AdvanceMode::new(db.clone(), delays.clone(), metrics.clone(), outbox.clone(), signer.clone())),
-            handle_event: Arc::new(HandleEvent::new(db.clone(), delays, metrics.clone(), outbox.clone(), signer, default_triggers)),
+            handle_event: Arc::new(HandleEvent::new(
+                db.clone(),
+                delays,
+                metrics.clone(),
+                outbox.clone(),
+                signer,
+                default_triggers,
+                pictures,
+            )),
             report_event: Arc::new(ReportEvent::new(local_inbox)),
             resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone())),
             check_link: (
@@ -481,6 +516,7 @@ impl Container {
             inbox: Some(inbox),
             inbox_sender,
             telegram,
+            list_recipients,
             snapshot_database,
             show_calibration,
             detect_motion,

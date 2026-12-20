@@ -1,12 +1,15 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::task::JoinSet;
 
 use super::db;
+use crate::entities::arming::{self, Mode};
 use crate::entities::delivery::{self, Delivery, Status};
+use crate::entities::{alarm_ack, audit, chat_user, user_language};
 use crate::shared::infra::db::Db;
-use crate::shared::infra::notify::{Notification, Notifier, NotifyError, Recipient, Severity};
+use crate::shared::infra::notify::{ActionKind, Language, Notification, Notifier, NotifyError, Recipient, Severity, Text};
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
 
@@ -24,6 +27,9 @@ pub struct Route {
 pub struct DeliverNotification {
     db: Db,
     routes: Vec<Route>,
+    /// The alarms that repeat now, by when they began, each with its latest message: one repeat per alarm, however
+    /// often its message grows.
+    repeating: Mutex<HashMap<i64, Notification>>,
 }
 
 /// Attempts per route, the first included.
@@ -31,18 +37,89 @@ const ATTEMPTS: u32 = 6;
 const FIRST_PAUSE: Duration = Duration::from_secs(1);
 /// The longest pause, even when a channel asks for more.
 const LONGEST_PAUSE: Duration = Duration::from_secs(60);
+/// A critical alert with “I've got it” comes again this often until someone presses it, at most [REPEATS] times.
+const REPEAT_EVERY: Duration = Duration::from_secs(30);
+const REPEATS: u32 = 10;
 
 impl DeliverNotification {
     pub fn new(db: Db, routes: Vec<Route>) -> Self {
-        Self { db, routes }
+        Self { db, routes, repeating: Mutex::default() }
     }
 
-    /// How each route ended, in the order they finished.
+    /// How each route ended, in the order they finished. A critical alarm with “I've got it” then comes again
+    /// every 30 seconds, as a new message on each channel that doesn't repeat by itself, until someone
+    /// acknowledges it, the alarm ends, or 10 repeats went out.
     pub async fn run(&self, notification: Notification) -> Vec<Delivery> {
-        let notification = Arc::new(notification);
+        let deliveries = self.deliver_all(&notification).await;
+        let alarm = notification.incident.as_deref().and_then(arming::incident_since);
+        let acknowledgeable = notification.actions.iter().any(|action| action.kind == ActionKind::Ack);
+        let (Some(since), true, Severity::Critical, false, 0) =
+            (alarm, acknowledgeable, notification.severity, notification.closes, notification.repeat)
+        else {
+            return deliveries;
+        };
+        {
+            let mut repeating = self.repeating.lock().expect("the repeats' lock holds");
+            // The alarm repeats already: the next repeat takes this newer message.
+            if let Some(latest) = repeating.get_mut(&since) {
+                *latest = notification;
+                return deliveries;
+            }
+            repeating.insert(since, notification);
+        }
+        self.repeat(since).await;
+        self.repeating.lock().expect("the repeats' lock holds").remove(&since);
+        deliveries
+    }
+
+    async fn repeat(&self, since: i64) {
+        for repeat in 1..=REPEATS {
+            tokio::time::sleep(REPEAT_EVERY).await;
+            match self.still_unacknowledged(since).await {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(error) => {
+                    tracing::error!("Can't check the alarm's acknowledgement: {error}");
+                    break;
+                }
+            }
+            let Some(notification) = self.repeating.lock().expect("the repeats' lock holds").get(&since).cloned() else { break };
+            let mut again = notification.clone();
+            again.repeat = repeat;
+            again.title = Text::new(
+                format!("{} ({repeat}/{REPEATS})", notification.title.en),
+                format!("{} ({repeat}/{REPEATS})", notification.title.es),
+                format!("{} ({repeat}/{REPEATS})", notification.title.ru),
+            );
+            // The picture went with the first message.
+            again.media.clear();
+            tracing::warn!(repeat, "Nobody acknowledged the alarm: once more");
+            self.deliver_all(&again).await;
+        }
+    }
+
+    /// True while the alarm that began at `since` goes on and nobody pressed “I've got it”.
+    async fn still_unacknowledged(&self, since: i64) -> Result<bool, AppError> {
+        let mut tx = self.db.begin().await?;
+        let state = arming::read(&mut tx).await?;
+        let started = audit::intrusion_start(&mut tx).await?;
+        let acknowledged = alarm_ack::read(&mut tx, since).await?;
+        tx.commit().await?;
+        Ok(state.mode == Mode::Alarm && started == Some(since) && acknowledged.is_none())
+    }
+
+    async fn deliver_all(&self, notification: &Notification) -> Vec<Delivery> {
+        let notification = Arc::new(notification.clone());
         let mut running = JoinSet::new();
         for route in self.routes.iter().filter(|route| notification.severity >= route.min_severity) {
-            running.spawn(deliver(self.db.clone(), route.clone(), notification.clone()));
+            if notification.repeat > 0 && route.channel.capabilities().critical_repeat {
+                continue;
+            }
+            let Some(route) = self.resolve(route).await else { continue };
+            if notification.to.as_ref().is_some_and(|to| *to != route.recipient.address) {
+                continue;
+            }
+            running.spawn(deliver(self.db.clone(), route, notification.clone()));
         }
         // Without a channel that wants it, the log is the only place the notification reaches.
         if running.is_empty() {
@@ -59,11 +136,62 @@ impl DeliverNotification {
     }
 }
 
+impl DeliverNotification {
+    /// The route with the recipient as the channel knows them now: the ID behind a `@username` and the language they
+    /// chose. None for a username nobody bound yet: they never wrote to the bot, so it can't write to them.
+    async fn resolve(&self, route: &Route) -> Option<Route> {
+        let channel = route.channel.name().to_owned();
+        let address = route.recipient.address.clone();
+        let found: Result<(Option<chat_user::ChatUser>, Option<Language>), AppError> = async {
+            let mut tx = self.db.begin().await?;
+            let found = match address.strip_prefix('@') {
+                Some(username) => chat_user::read_listed(&mut tx, &channel, username).await?,
+                None => chat_user::read(&mut tx, &channel, &address).await?,
+            };
+            // The language the person chose in the bot or the web app: one choice per Telegram ID.
+            let id = found.as_ref().map_or(address.as_str(), |user| user.user_id.as_str()).parse::<i64>().ok();
+            let language = match id {
+                Some(id) => user_language::read(&mut tx, id).await?,
+                None => None,
+            };
+            tx.commit().await?;
+            Ok((found, language))
+        }
+        .await;
+        let (found, language) = match found {
+            Ok(found) => found,
+            Err(error) => {
+                tracing::error!("Can't look up the recipient: {error}");
+                (None, None)
+            }
+        };
+        let mut route = route.clone();
+        if let Some(language) = language {
+            route.recipient.language = language;
+        }
+        match found {
+            Some(user) => {
+                route.recipient.address = user.user_id;
+            }
+            None if address.starts_with('@') => {
+                tracing::warn!(
+                    channel,
+                    recipient = address,
+                    "Can't receive notifications: never pressed /start, so the bot doesn't know the ID"
+                );
+                return None;
+            }
+            None => {}
+        }
+        Some(route)
+    }
+}
+
 /// One route, with its retries, then a line in the delivery journal.
 async fn deliver(db: Db, route: Route, notification: Arc<Notification>) -> Delivery {
     let channel = route.channel.name().to_owned();
     // A rewrite stays quiet: news more severe than the message shows comes as a new one, so the phone rings.
-    let mut open = match (&notification.incident, route.channel.capabilities().edit) {
+    let mut open = match (&notification.incident, route.channel.capabilities().edit && notification.repeat == 0) {
         (Some(incident), true) => find_open(&db, incident, &channel, &route.recipient.address)
             .await
             .filter(|(_, shown)| Severity::parse(shown).is_some_and(|shown| notification.severity <= shown))

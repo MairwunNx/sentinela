@@ -26,7 +26,7 @@ pub async fn handle(
     request: Result<Json<PauseRequest>, JsonRejection>,
 ) -> Result<Json<PauseBody>, AppError> {
     let Json(request) = request.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let state = pause_alerts.run(Actor::Local, Role::Admin, request.minutes).await?;
+    let state = pause_alerts.run(Actor::Local, Role::Admin, request.minutes, None).await?;
     Ok(Json(PauseBody { pause_until: state.pause_until }))
 }
 
@@ -37,6 +37,6 @@ pub async fn handle_web(
     request: Result<Json<PauseRequest>, JsonRejection>,
 ) -> Result<Json<PauseBody>, AppError> {
     let Json(request) = request.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let state = pause_alerts.run(Actor::Web, signed_in.role, request.minutes).await?;
+    let state = pause_alerts.run(Actor::Web, signed_in.role, request.minutes, None).await?;
     Ok(Json(PauseBody { pause_until: state.pause_until }))
 }

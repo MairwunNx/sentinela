@@ -23,12 +23,18 @@ impl Disarm {
         Self { db, delays, streams, metrics }
     }
 
-    /// Only an admin disarms.
-    pub async fn run(&self, actor: Actor, role: Role) -> Result<ArmingState, AppError> {
+    /// Only an admin disarms. With `incident`, a button under an intrusion's alert, only while that intrusion goes
+    /// on: a press under an old alert never disarms a new guard.
+    pub async fn run(&self, actor: Actor, role: Role, incident: Option<i64>) -> Result<ArmingState, AppError> {
         session::require_admin(role)?;
         let now = now_ms();
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;
+        if let Some(since) = incident
+            && !arming::incident_is_current(&state, audit::intrusion_start(&mut tx).await?, since)
+        {
+            return Err(AppError::Refused(over()));
+        }
         let next = arming::next(&state, &Command::Disarm, now, &self.delays).map_err(AppError::Refused)?;
         let next =
             next.ok_or_else(|| AppError::Refused(Text::new("nothing to disarm", "nada que desactivar", "снимать с охраны нечего")))?;
@@ -49,4 +55,9 @@ impl Disarm {
         self.streams.stop(false);
         Ok(to)
     }
+}
+
+/// Why a button under an old alert does nothing.
+fn over() -> Text {
+    Text::new("this alert is over", "este aviso ya terminó", "эта тревога уже закончилась")
 }

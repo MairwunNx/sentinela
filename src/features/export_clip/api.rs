@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
 use super::action::ExportClip;
+use crate::entities::audit::Actor;
 use crate::entities::session::SignedIn;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::utc_stamp;
@@ -28,7 +29,7 @@ pub async fn handle(
     query: Result<Query<ClipQuery>, QueryRejection>,
 ) -> Result<Response, AppError> {
     let Query(query) = query.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let clip = export_clip.run(&signed_in, &name, query.from, query.to).await?;
+    let clip = export_clip.run(Actor::Web, &signed_in.user_id.to_string(), &name, query.from, query.to).await?;
     let disposition = format!("attachment; filename=\"{name}-{}.mp4\"", utc_stamp(clip.from));
     Ok((
         [

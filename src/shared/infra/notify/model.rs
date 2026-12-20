@@ -36,7 +36,7 @@ impl Severity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(dead_code, reason = "snapshots (TASK-8) and clips (TASK-9) bring media")]
+#[expect(dead_code, reason = "an alert's clip comes with the incidents (TASK-13)")]
 pub enum MediaKind {
     Photo,
     Video,
@@ -57,9 +57,8 @@ pub struct Media {
 pub enum ActionKind {
     Disarm,
     Mute,
-    #[expect(dead_code, reason = "the bot (TASK-10) sends snapshots")]
     Snapshots,
-    #[expect(dead_code, reason = "the critical repeat (TASK-10) waits for it")]
+    /// “I've got it”: stops the repeat of a critical alert for everyone.
     Ack,
 }
 
@@ -96,11 +95,16 @@ pub struct Notification {
     pub closes: bool,
     /// Milliseconds since the Unix epoch.
     pub at: i64,
+    /// Only this recipient's address gets it, such as the first admin.
+    pub to: Option<String>,
+    /// The repeat of a critical alert nobody acknowledged yet: 1 to 10, 0 for the first message. A repeat always
+    /// comes as a new message, so the phone rings again.
+    pub repeat: u32,
 }
 
 impl Notification {
     pub fn new(severity: Severity, title: Text, body: Text, at: i64) -> Self {
-        Self { severity, title, body, media: Vec::new(), actions: Vec::new(), incident: None, closes: false, at }
+        Self { severity, title, body, media: Vec::new(), actions: Vec::new(), incident: None, closes: false, at, to: None, repeat: 0 }
     }
 }
 

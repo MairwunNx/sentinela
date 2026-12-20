@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
 use super::action::TakeSnapshot;
+use crate::entities::audit::Actor;
 use crate::entities::session::SignedIn;
 use crate::shared::lib::errors::AppError;
 
@@ -23,6 +24,6 @@ pub async fn handle(
     Path(name): Path<String>,
     Query(query): Query<SnapshotQuery>,
 ) -> Result<Response, AppError> {
-    let jpeg = take_snapshot.run(&signed_in, &name, query.sub).await?;
+    let jpeg = take_snapshot.run(Actor::Web, &signed_in.user_id.to_string(), &name, query.sub).await?;
     Ok(([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "no-store")], jpeg).into_response())
 }

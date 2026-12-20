@@ -107,8 +107,24 @@ async fn run(config: Config) -> ExitCode {
     tasks.push(tokio::spawn(container.commands.clone().run(inbox)));
     if let Some(telegram) = container.telegram.clone() {
         let inbox = container.inbox_sender.clone();
+        let app = config.web.public_url.clone().map(|url| (commands::app_button(), url));
         tracing::info!("Telegram listens for commands");
-        tasks.push(tokio::spawn(async move { telegram.listen(inbox).await }));
+        tasks.push(tokio::spawn(async move {
+            telegram.prepare(&commands::menu(), app).await;
+            telegram.listen(inbox).await
+        }));
+        match container.list_recipients.run().await {
+            Ok(recipients) => {
+                for silent in recipients.iter().filter(|recipient| !recipient.reachable) {
+                    tracing::warn!(
+                        user = silent.name,
+                        role = silent.role.as_str(),
+                        "Can't receive notifications: never wrote to the bot, so it may not write first"
+                    );
+                }
+            }
+            Err(error) => tracing::error!("Can't list the recipients: {error}"),
+        }
     }
     let mut views = container.scene.subscribe();
     tasks.push(tokio::spawn(async move {

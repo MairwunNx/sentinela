@@ -5,7 +5,7 @@ use axum::extract::rejection::JsonRejection;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
-use super::action::SetAlarmTriggers;
+use super::action::{Change, SetAlarmTriggers};
 use crate::entities::audit::Actor;
 use crate::entities::session::{Role, SignedIn};
 use crate::shared::infra::events::EventKind;
@@ -30,7 +30,7 @@ pub async fn handle(
     request: Result<Json<TriggersRequest>, JsonRejection>,
 ) -> Result<Json<TriggersBody>, AppError> {
     let Json(request) = request.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let triggers = set_alarm_triggers.run(Actor::Local, Role::Admin, request.triggers).await?;
+    let triggers = set_alarm_triggers.run(Actor::Local, Role::Admin, Change::Set(request.triggers)).await?;
     Ok(Json(TriggersBody {
         triggers: triggers.kinds.iter().map(|kind| kind.as_str()).collect(),
         source: if triggers.saved { "saved" } else { "config" },
@@ -44,7 +44,7 @@ pub async fn handle_web(
     request: Result<Json<TriggersRequest>, JsonRejection>,
 ) -> Result<Json<TriggersBody>, AppError> {
     let Json(request) = request.map_err(|error| AppError::InvalidInput(error.body_text()))?;
-    let triggers = set_alarm_triggers.run(Actor::Web, signed_in.role, request.triggers).await?;
+    let triggers = set_alarm_triggers.run(Actor::Web, signed_in.role, Change::Set(request.triggers)).await?;
     Ok(Json(TriggersBody {
         triggers: triggers.kinds.iter().map(|kind| kind.as_str()).collect(),
         source: if triggers.saved { "saved" } else { "config" },
