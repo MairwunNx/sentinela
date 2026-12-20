@@ -89,7 +89,7 @@ pub fn router(container: &Container) -> Router {
 }
 
 async fn api_not_found() -> Response {
-    (StatusCode::NOT_FOUND, Json(ErrorBody { error: "no such endpoint".into() })).into_response()
+    (StatusCode::NOT_FOUND, Json(ErrorBody { error: "no such endpoint".into(), texts: None })).into_response()
 }
 
 /// The metrics port: Prometheus reads it, no proxy publishes it, because the metrics show the guard's mode.
@@ -99,7 +99,18 @@ pub fn metrics_router(serve_metrics: Arc<serve_metrics::ServeMetrics>) -> Router
 
 #[derive(Serialize)]
 struct ErrorBody {
+    /// In English.
     error: String,
+    /// A refusal a person reads, in every language, so the web app shows it in the reader's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    texts: Option<TextsBody>,
+}
+
+#[derive(Serialize)]
+struct TextsBody {
+    en: String,
+    es: String,
+    ru: String,
 }
 
 /// The one place where the shared errors become HTTP codes.
@@ -127,6 +138,10 @@ impl IntoResponse for AppError {
         };
         let shown = !status.is_server_error() || status == StatusCode::SERVICE_UNAVAILABLE;
         let error = if shown { self.to_string() } else { "internal error".to_owned() };
-        (status, Json(ErrorBody { error })).into_response()
+        let texts = match self {
+            AppError::Refused(text) | AppError::Rejected(text) => Some(TextsBody { en: text.en, es: text.es, ru: text.ru }),
+            _ => None,
+        };
+        (status, Json(ErrorBody { error, texts })).into_response()
     }
 }

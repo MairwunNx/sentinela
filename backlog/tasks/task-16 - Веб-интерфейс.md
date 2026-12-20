@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-20T18:11:55Z'
+updated_date: '2026-12-20T18:12:03Z'
 field_updated_at:
   status: '2026-12-20T17:55:29.097Z'
   assignee: '2026-12-20T17:55:29.097Z'
-  content: '2026-12-20T18:11:55.849Z'
+  content: '2026-12-20T18:12:03.541Z'
 labels:
   - web
 milestone: m-0
@@ -76,4 +76,6 @@ Svelte 5 + Vite, `@tma.js/sdk` для Mini App. Сначала телефон: �
 
 <!-- SECTION:NOTES:BEGIN -->
 GET /api/status (фича show_status): связь камер из LinkBoard, задержка роутера в туннеле (probe::ping теперь отдаёт время ответа, check_link пишет его в доску и в метрику sentinela_router_round_trip_seconds), заполнение бюджета и очереди из UsageBoard, которую пишет store_recordings после каждого прохода. Без запросов к базе и к камерам. Проверено локально: rtsp_up обеих камер, round_trip_ms 2–9 мс до домашнего роутера (локальный стенд пингует роутер в LAN, на сервере это роутер в туннеле), очередь 18 МБ после записи.
+
+Ответ API с отказом (Refused, Rejected) несёт texts на трёх языках рядом с error: веб показывает отказ на языке читателя. Проверено curl: POST /api/mode/disarm при снятой охране — 409 с en, es, ru.
 <!-- SECTION:NOTES:END -->
