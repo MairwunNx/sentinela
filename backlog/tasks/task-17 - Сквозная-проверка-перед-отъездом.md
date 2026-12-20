@@ -4,9 +4,9 @@ title: Сквозная проверка перед отъездом
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T23:24:54Z'
+updated_date: '2026-12-20T01:34:30Z'
 field_updated_at:
-  content: '2026-12-19T23:24:54.574Z'
+  content: '2026-12-20T01:34:30.585Z'
 labels:
   - test
 milestone: m-0
@@ -14,6 +14,7 @@ dependencies:
   - TASK-13
   - TASK-14
   - TASK-16
+  - TASK-35
 documentation:
   - doc-2
 decisions:
