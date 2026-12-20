@@ -1,6 +1,6 @@
 [package]
 name = "sentinela"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2024"
 rust-version = "1.100"
 description = "Home security on ordinary RTSP cameras: records, detects, and alerts while you're away"
