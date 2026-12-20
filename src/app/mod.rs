@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use crate::features::{
-    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_sound, handle_event, send_heartbeat,
-    show_config_schema, snapshot_database,
+    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_sound, handle_event, record_video, send_heartbeat,
+    show_config_schema, snapshot_database, store_recordings,
 };
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
@@ -62,6 +62,10 @@ fn serve(env: &config::Env) -> ExitCode {
 
 /// How long a stop may take before the process exits anyway: `docker stop` kills at 10 seconds.
 const STOP_BUDGET: Duration = Duration::from_secs(8);
+/// How long the recorder may take to close its segments at a stop.
+const CLOSE_SEGMENTS: Duration = Duration::from_secs(3);
+/// When the last upload at a stop gives up: what's left waits in the queue for the next start.
+const LAST_UPLOAD: Duration = Duration::from_millis(8500);
 
 async fn run(config: Config) -> ExitCode {
     let mut container = match container::Container::new(&config).await {
@@ -130,6 +134,11 @@ async fn run(config: Config) -> ExitCode {
     if let Some(snapshot) = &container.snapshot_database {
         tasks.push(tokio::spawn(snapshot_database::run(snapshot.clone(), stopped.clone())));
     }
+    let recorder = container
+        .record_video
+        .take()
+        .map(|(record_video, targets, guarded)| tokio::spawn(record_video::run(record_video, targets, guarded, stopped.clone())));
+    tasks.push(tokio::spawn(store_recordings::run(container.store_recordings.clone(), stopped.clone())));
     for source in container.sources.drain(..) {
         tracing::info!(source = source.name(), "Source starts");
         tasks.push(tokio::spawn(source.run(bus.clone())));
@@ -185,13 +194,28 @@ async fn run(config: Config) -> ExitCode {
     shutdown().await;
     let started = Instant::now();
     let _ = stop.send(true);
-    let drained = tokio::time::timeout(STOP_BUDGET, async {
+    let drain = tokio::time::timeout(STOP_BUDGET, async {
         let _ = server.await;
         if let Some(metrics_server) = metrics_server {
             let _ = metrics_server.await;
         }
-    })
-    .await;
+    });
+    // The open segments close and go up while the requests drain.
+    let store_recordings = container.store_recordings.clone();
+    let recordings = async move {
+        let deadline = tokio::time::Instant::from_std(started + LAST_UPLOAD);
+        if let Some(recorder) = recorder
+            && tokio::time::timeout(CLOSE_SEGMENTS, recorder).await.is_err()
+        {
+            tracing::warn!("The recorder didn't close its segments within {} s", CLOSE_SEGMENTS.as_secs());
+        }
+        match tokio::time::timeout_at(deadline, store_recordings.run(Some(deadline))).await {
+            Ok(Ok(stored)) => tracing::info!(uploaded = stored.uploaded, "Last upload done"),
+            Ok(Err(error)) => tracing::error!("Can't upload the last segments: {error}"),
+            Err(_) => tracing::warn!("The last upload ran out of time: the rest waits in the queue"),
+        }
+    };
+    let (drained, ()) = tokio::join!(drain, recordings);
     if drained.is_err() {
         tracing::warn!("Requests still ran after {} s: stopping anyway", STOP_BUDGET.as_secs());
     }

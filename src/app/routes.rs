@@ -7,9 +7,9 @@ use axum::{Json, Router, middleware};
 use serde::Serialize;
 
 use crate::features::{
-    arm, authenticate, begin_browser_sign_in, calibrate_sound, disarm, finish_browser_sign_in, health, list_cameras, list_incidents,
-    pause_alerts, report_event, serve_metrics, set_alarm_triggers, set_sound_threshold, show_alarm_triggers, show_calibration, show_me,
-    show_mode, sign_in_mini_app, sign_out, take_snapshot, turn_camera, watch_live,
+    arm, authenticate, begin_browser_sign_in, calibrate_sound, disarm, export_clip, finish_browser_sign_in, health, list_cameras,
+    list_incidents, list_recordings, pause_alerts, pin_recordings, report_event, serve_metrics, set_alarm_triggers, set_sound_threshold,
+    show_alarm_triggers, show_calibration, show_me, show_mode, sign_in_mini_app, sign_out, take_snapshot, turn_camera, watch_live,
 };
 use crate::shared::api::{csrf, local_only::local_only, rate_limit::rate_limit, web};
 use crate::shared::lib::errors::AppError;
@@ -26,6 +26,8 @@ pub fn router(container: &Container) -> Router {
         .route("/local/disarm", post(disarm::handle).with_state(container.disarm.clone()))
         .route("/local/pause", post(pause_alerts::handle).with_state(container.pause_alerts.clone()))
         .route("/local/events", post(report_event::handle).with_state(container.report_event.clone()))
+        .route("/local/recordings", get(list_recordings::handle).with_state(container.list_recordings.clone()))
+        .route("/local/recordings/pin", post(pin_recordings::handle).with_state(container.pin_recordings.clone()))
         .route(
             "/local/triggers",
             get(show_alarm_triggers::handle)
@@ -62,6 +64,8 @@ pub fn router(container: &Container) -> Router {
         .route("/cameras/{name}/snapshot", get(take_snapshot::handle).with_state(container.take_snapshot.clone()))
         .route("/cameras/{name}/live", get(watch_live::handle).with_state(container.watch_live.clone()))
         .route("/cameras/{name}/turn/{how}", post(turn_camera::handle).with_state(container.turn_camera.clone()))
+        .route("/cameras/{name}/clip", get(export_clip::handle).with_state(container.export_clip.clone()))
+        .route("/recordings", get(list_recordings::handle).with_state(container.list_recordings.clone()))
         .route("/incidents", get(list_incidents::handle).with_state(container.list_incidents.clone()))
         .route(
             "/calibration",

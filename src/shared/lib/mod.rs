@@ -3,6 +3,7 @@
 pub mod crypto;
 pub mod errors;
 pub mod expand;
+pub mod fmp4;
 pub mod loudness;
 pub mod picture;
 pub mod rate_limit;

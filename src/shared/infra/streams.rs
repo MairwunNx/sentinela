@@ -3,9 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 use super::go2rtc::Go2rtc;
 pub use super::go2rtc::Traffic;
@@ -21,10 +19,20 @@ pub trait StreamControl: Send + Sync {
     /// Brings the streams in line with the last start or stop, which also opens them again after go2rtc restarted,
     /// and tells how many packets each stream has received.
     fn sync(&self) -> BoxFuture<'_, Result<Vec<Traffic>, String>>;
+    /// True from a start to the next stop that isn't for a restart: while the home is guarded.
+    fn guarded(&self) -> watch::Receiver<bool>;
 }
 
 /// Without go2rtc: nothing to open, and no packets to count.
-pub struct NoStreams;
+pub struct NoStreams {
+    guarded: watch::Sender<bool>,
+}
+
+impl NoStreams {
+    pub fn new() -> Self {
+        Self { guarded: watch::Sender::new(false) }
+    }
+}
 
 impl StreamControl for NoStreams {
     fn start(&self) {
@@ -35,6 +43,10 @@ impl StreamControl for NoStreams {
 
     fn sync(&self) -> BoxFuture<'_, Result<Vec<Traffic>, String>> {
         Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn guarded(&self) -> watch::Receiver<bool> {
+        self.guarded.subscribe()
     }
 }
 
@@ -47,14 +59,14 @@ struct Inner {
     go2rtc: Go2rtc,
     /// go2rtc's names of the streams to pull: each camera's main stream and substream.
     streams: Vec<String>,
-    wanted: AtomicBool,
+    wanted: watch::Sender<bool>,
     /// One sync at a time, so a start and a stop never interleave their calls.
     turn: Mutex<()>,
 }
 
 impl Go2rtcStreams {
     pub fn new(go2rtc: Go2rtc, streams: Vec<String>) -> Self {
-        Self { inner: Arc::new(Inner { go2rtc, streams, wanted: AtomicBool::new(false), turn: Mutex::new(()) }) }
+        Self { inner: Arc::new(Inner { go2rtc, streams, wanted: watch::Sender::new(false), turn: Mutex::new(()) }) }
     }
 
     fn sync_soon(&self) {
@@ -69,7 +81,7 @@ impl Go2rtcStreams {
 
 impl StreamControl for Go2rtcStreams {
     fn start(&self) {
-        self.inner.wanted.store(true, Ordering::SeqCst);
+        self.inner.wanted.send_replace(true);
         tracing::info!(streams = self.inner.streams.join(", "), "Streams start");
         self.sync_soon();
     }
@@ -79,7 +91,7 @@ impl StreamControl for Go2rtcStreams {
             tracing::info!("Streams stay open over the restart");
             return;
         }
-        self.inner.wanted.store(false, Ordering::SeqCst);
+        self.inner.wanted.send_replace(false);
         tracing::info!("Streams stop");
         self.sync_soon();
     }
@@ -87,13 +99,17 @@ impl StreamControl for Go2rtcStreams {
     fn sync(&self) -> BoxFuture<'_, Result<Vec<Traffic>, String>> {
         Box::pin(self.inner.sync())
     }
+
+    fn guarded(&self) -> watch::Receiver<bool> {
+        self.inner.wanted.subscribe()
+    }
 }
 
 impl Inner {
     async fn sync(&self) -> Result<Vec<Traffic>, String> {
         let _turn = self.turn.lock().await;
         let open = self.go2rtc.preloads().await?;
-        let wanted = self.wanted.load(Ordering::SeqCst);
+        let wanted = *self.wanted.borrow();
         let mut failed = Vec::new();
         for stream in &self.streams {
             let is_open = open.contains(stream);

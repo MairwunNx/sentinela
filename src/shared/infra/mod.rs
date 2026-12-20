@@ -10,6 +10,7 @@ pub mod metrics;
 pub mod notify;
 pub mod onvif;
 pub mod probe;
+pub mod remux;
 pub mod scene;
 pub mod sources;
 pub mod streams;

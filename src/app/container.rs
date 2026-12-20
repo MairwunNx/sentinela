@@ -3,10 +3,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
+use crate::entities::segment::Stream;
 use crate::entities::{
     alarm_trigger, arming, audit, calibration, delivery, event, incident, segment, service_state, session, sound_threshold,
 };
@@ -21,13 +22,17 @@ use crate::features::{
     detect_motion::{DetectMotion, MotionSettings},
     detect_sound::DetectSound,
     disarm::Disarm,
+    export_clip::ExportClip,
     finish_browser_sign_in::FinishBrowserSignIn,
     handle_event::HandleEvent,
     health::CheckHealth,
     keep_signing_key::KeepSigningKey,
     list_cameras::ListCameras,
     list_incidents::ListIncidents,
+    list_recordings::ListRecordings,
     pause_alerts::PauseAlerts,
+    pin_recordings::PinRecordings,
+    record_video::{RecordVideo, Target},
     report_event::ReportEvent,
     resume_guard::ResumeGuard,
     send_heartbeat::SendHeartbeat,
@@ -42,6 +47,7 @@ use crate::features::{
     sign_out::SignOut,
     snapshot_database::SnapshotDatabase,
     stop_service::StopService,
+    store_recordings::{Limits, StoreRecordings},
     take_snapshot::TakeSnapshot,
     turn_camera::TurnCamera,
     watch_live::WatchLive,
@@ -59,6 +65,7 @@ use crate::shared::infra::notify::telegram::Telegram;
 use crate::shared::infra::notify::webhook::Webhook;
 use crate::shared::infra::notify::{Inbound, Notifier, OutboxReceiver, Permission, Recipient, outbox};
 use crate::shared::infra::onvif::Onvif;
+use crate::shared::infra::remux::Remux;
 use crate::shared::infra::scene::SceneChanges;
 use crate::shared::infra::sources::local;
 use crate::shared::infra::streams::{Go2rtcStreams, NoStreams, StreamControl};
@@ -108,6 +115,12 @@ pub struct Container {
     pub turn_camera: Arc<TurnCamera>,
     /// What tells the detectors that a camera's view changed.
     pub scene: SceneChanges,
+    pub list_recordings: Arc<ListRecordings>,
+    pub export_clip: Arc<ExportClip>,
+    pub pin_recordings: Arc<PinRecordings>,
+    /// The recorder, its streams, and the switch that tells when the home is guarded: only with go2rtc.
+    pub record_video: Option<(Arc<RecordVideo>, Vec<Target>, watch::Receiver<bool>)>,
+    pub store_recordings: Arc<StoreRecordings>,
     /// The limit on sign-in attempts.
     pub sign_in_limit: Limit,
     /// The link check and how often it runs.
@@ -167,7 +180,7 @@ impl Container {
         let stream_names = watched.iter().flat_map(|camera| camera.streams.clone()).collect();
         let streams: Arc<dyn StreamControl> = match &config.go2rtc.url {
             Some(url) => Arc::new(Go2rtcStreams::new(Go2rtc::new(url), stream_names)),
-            None => Arc::new(NoStreams),
+            None => Arc::new(NoStreams::new()),
         };
         let router: Option<IpAddr> =
             link.router.as_deref().map(|router| router.parse().expect("the config's check takes only an IP address"));
@@ -243,7 +256,9 @@ impl Container {
             })
             .collect();
         let bucket = Bucket::from_config(&config.storage)?;
-        let snapshot_database = match (db.backend(), bucket, config.database.snapshot_hours > 0.0) {
+        let data_dir = PathBuf::from(&config.storage.data_dir);
+        let queue = data_dir.join("queue");
+        let snapshot_database = match (db.backend(), bucket.clone(), config.database.snapshot_hours > 0.0) {
             (Backend::Sqlite, Some(bucket), true) => Some(Arc::new(SnapshotDatabase::new(
                 db.clone(),
                 bucket,
@@ -316,6 +331,25 @@ impl Container {
         };
         let cameras: Vec<Camera> = config.cameras.iter().map(|camera| Camera::from_config(camera, &config.camera_account)).collect();
         let go2rtc = config.go2rtc.url.as_deref().map(|url| Arc::new(Go2rtc::new(url)));
+        let targets: Vec<Target> = watched
+            .iter()
+            .flat_map(|camera| {
+                camera.streams.iter().enumerate().map(|(index, source)| Target {
+                    camera: camera.name.clone(),
+                    stream: if index == 0 { Stream::Main } else { Stream::Sub },
+                    source: source.clone(),
+                })
+            })
+            .collect();
+        let record_video =
+            go2rtc.clone().map(|go2rtc| (Arc::new(RecordVideo::new(db.clone(), go2rtc, queue.clone())), targets, streams.guarded()));
+        let storage = &config.storage;
+        let limits = Limits {
+            buffer_ms: i64::from(config.recording.buffer_minutes) * 60_000,
+            budget_bytes: (storage.budget_gb * 1e9) as i64,
+            queue_bytes: (storage.upload_queue_gb * 1e9) as i64,
+        };
+        let retention_ms = i64::from(storage.incident_retention_days) * 86_400_000;
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -334,7 +368,19 @@ impl Container {
             list_incidents: Arc::new(ListIncidents::new(db.clone())),
             take_snapshot: Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone())),
             turn_camera: Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone())),
-            watch_live: Arc::new(WatchLive::new(db.clone(), cameras, go2rtc)),
+            watch_live: Arc::new(WatchLive::new(db.clone(), cameras.clone(), go2rtc)),
+            list_recordings: Arc::new(ListRecordings::new(db.clone())),
+            export_clip: Arc::new(ExportClip::new(
+                db.clone(),
+                cameras,
+                bucket.clone(),
+                queue.clone(),
+                data_dir.join("clips"),
+                Arc::new(Remux::new("ffmpeg")),
+            )),
+            pin_recordings: Arc::new(PinRecordings::new(db.clone(), retention_ms)),
+            record_video,
+            store_recordings: Arc::new(StoreRecordings::new(db.clone(), bucket, queue, limits, outbox.clone(), metrics.clone())),
             scene,
             sign_in_limit: Limit {
                 limit: Arc::new(RateLimit::new(SIGN_INS_PER_ADDRESS, SIGN_INS_IN_ALL, 60_000)),

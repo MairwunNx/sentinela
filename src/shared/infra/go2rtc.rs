@@ -26,8 +26,18 @@ pub struct Traffic {
 
 pub struct Go2rtc {
     client: reqwest::Client,
+    /// For streams that last: no limit on the whole request, only on the silence between two reads.
+    streaming: reqwest::Client,
     base: String,
 }
+
+/// A stream as fragmented MP4: H.264 and AAC, which go2rtc encodes from the cameras' PCMA by itself.
+pub struct Mp4 {
+    response: reqwest::Response,
+}
+
+/// Seconds a recorded stream may stay silent before it counts as broken.
+const STREAM_SILENCE: Duration = Duration::from_secs(10);
 
 /// One message of a live stream.
 pub enum Frame {
@@ -46,7 +56,9 @@ impl Go2rtc {
     /// `base` is the API's address, such as `http://127.0.0.1:1984`.
     pub fn new(base: &str) -> Self {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("the HTTP client starts");
-        Self { client, base: base.trim_end_matches('/').to_owned() }
+        let streaming =
+            reqwest::Client::builder().connect_timeout(API_TIMEOUT).read_timeout(STREAM_SILENCE).build().expect("the HTTP client starts");
+        Self { client, streaming, base: base.trim_end_matches('/').to_owned() }
     }
 
     /// The streams go2rtc keeps open by itself.
@@ -123,6 +135,17 @@ impl Go2rtc {
         Ok(response.bytes().await.map_err(|error| format!("go2rtc: {error}"))?.to_vec())
     }
 
+    /// Opens a stream as fragmented MP4. go2rtc dials the camera if nobody watches it yet, and starts with a key
+    /// frame.
+    pub async fn mp4(&self, stream: &str) -> Result<Mp4, String> {
+        let url = format!("{}/api/stream.mp4?src={}", self.base, percent_encode(stream));
+        let response = self.streaming.get(url).send().await.map_err(|error| format!("go2rtc: {error}"))?;
+        if !response.status().is_success() {
+            return Err(format!("go2rtc answered {} for the MP4 of {stream}", response.status()));
+        }
+        Ok(Mp4 { response })
+    }
+
     /// Opens the stream's WebSocket.
     pub async fn live(&self, stream: &str) -> Result<Live, String> {
         let base = self.base.replacen("http", "ws", 1);
@@ -172,6 +195,14 @@ fn codec_kind(codec: &Value) -> Kind {
             Kind::Audio
         }
         _ => Kind::Other,
+    }
+}
+
+impl Mp4 {
+    /// The next bytes, or none once go2rtc ends the stream.
+    pub async fn chunk(&mut self) -> Result<Option<Vec<u8>>, String> {
+        let chunk = self.response.chunk().await.map_err(|error| format!("go2rtc's MP4 broke off: {error}"))?;
+        Ok(chunk.map(|bytes| bytes.to_vec()))
     }
 }
 
