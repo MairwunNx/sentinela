@@ -3,10 +3,16 @@
   import { t, time } from "../lib/i18n.svelte";
   import { canPlayLive, playLive, type LiveState } from "../lib/live";
   import { app, failed, isAdmin } from "../lib/state.svelte";
+  import { telegramFullscreen } from "../lib/telegram";
 
   let { camera }: { camera: Camera } = $props();
 
   let video: HTMLVideoElement | undefined = $state();
+  let screen: HTMLDivElement | undefined = $state();
+  /** The picture takes the whole screen: through the browser's Fullscreen API, or the page's own (inside Telegram). */
+  let native = $state(false);
+  let filling = $state(false);
+  const full = $derived(native || filling);
   let live = $state<LiveState>("connecting");
   let liveError = $state("");
   let muted = $state(true);
@@ -44,6 +50,59 @@
   $effect(() => {
     if (video) video.muted = muted;
   });
+
+  $effect(() => {
+    const onChange = () => (native = document.fullscreenElement === screen && screen !== undefined);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && filling) leaveFull();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("keydown", onKey);
+    };
+  });
+
+  /** A phone turns the picture sideways where the browser lets it. */
+  function landscape() {
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
+    orientation.lock?.("landscape").catch(() => {});
+  }
+
+  // Inside Telegram the Fullscreen API isn't there on an iPhone, so the picture fills the page and the Mini App
+  // takes the whole screen. A browser shows the block with its buttons in full screen, and an iPhone's Safari, which
+  // has no Fullscreen API for a block, its own player.
+  async function enterFull() {
+    const telegram = document.documentElement.classList.contains("telegram");
+    if (!telegram && screen?.requestFullscreen) {
+      try {
+        await screen.requestFullscreen({ navigationUI: "hide" });
+        landscape();
+        return;
+      } catch {
+        // The page's own full screen below.
+      }
+    }
+    const player = video as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | undefined;
+    if (!telegram && !screen?.requestFullscreen && player?.webkitEnterFullscreen) {
+      player.webkitEnterFullscreen();
+      return;
+    }
+    filling = true;
+    document.body.style.overflow = "hidden";
+    telegramFullscreen(true);
+    landscape();
+  }
+
+  function leaveFull() {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (filling) {
+      filling = false;
+      document.body.style.overflow = "";
+      telegramFullscreen(false);
+    }
+  }
 
   // Turning: a move lasts 1.5 s unless repeated, so the arrow repeats it every half second while held and stops at
   // the release. A lost connection stops the camera by itself.
@@ -113,7 +172,7 @@
       {/if}
     </span>
   </header>
-  <div class="screen">
+  <div class={["screen", { filling }]} bind:this={screen}>
     <!-- svelte-ignore a11y_media_has_caption -->
     <video bind:this={video} autoplay playsinline muted></video>
     {#if live !== "playing"}
@@ -150,6 +209,13 @@
         <button class="chip" aria-pressed={hd} onclick={() => (hd = !hd)}>{hd ? t("hd") : t("sd")}</button>
       {/if}
     </div>
+    <button
+      class="chip corner"
+      aria-pressed={full}
+      aria-label={full ? t("exitFullscreen") : t("fullscreen")}
+      title={full ? t("exitFullscreen") : t("fullscreen")}
+      onclick={() => (full ? leaveFull() : void enterFull())}>{full ? "✕" : "⛶"}</button
+    >
   </div>
 </article>
 
@@ -186,6 +252,19 @@
     position: relative;
     aspect-ratio: 16 / 9;
     background: #000;
+  }
+  .screen:fullscreen,
+  .screen.filling {
+    aspect-ratio: auto;
+    width: 100%;
+    height: 100%;
+  }
+  .screen.filling {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   video {
     width: 100%;
@@ -250,6 +329,18 @@
     bottom: 0.4rem;
     display: flex;
     gap: 0.35rem;
+  }
+  .corner {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.4rem;
+    min-width: 2.2rem;
+  }
+  .screen:fullscreen .controls,
+  .screen.filling .controls,
+  .screen:fullscreen .corner,
+  .screen.filling .corner {
+    bottom: max(0.6rem, env(safe-area-inset-bottom));
   }
   .chip {
     padding: 0.35rem 0.6rem;

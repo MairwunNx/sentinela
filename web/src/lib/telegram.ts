@@ -3,6 +3,17 @@
 
 import { init, isTMA, miniApp, themeParams, viewport } from "@tma.js/sdk";
 
+/** Inside Telegram: the Mini App takes the whole screen of the phone, or gives it back. Elsewhere it does nothing. */
+export function telegramFullscreen(on: boolean): void {
+  if (!document.documentElement.classList.contains("telegram")) return;
+  try {
+    const result = on ? viewport.requestFullscreen.ifAvailable() : viewport.exitFullscreen.ifAvailable();
+    if (result.ok) void Promise.resolve(result.data).catch(() => {});
+  } catch (error) {
+    console.warn("Telegram's full screen failed", error);
+  }
+}
+
 export function startTelegram(): boolean {
   if (!isTMA()) return false;
   try {
