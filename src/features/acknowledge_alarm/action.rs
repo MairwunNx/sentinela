@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::entities::alarm_ack::{self, AlarmAck};
 use crate::entities::arming::{self, Mode};
 use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::incident;
 use crate::shared::infra::db::Db;
 use crate::shared::infra::notify::{Notification, Outbox, Severity, Text};
 use crate::shared::lib::errors::AppError;
@@ -10,7 +11,7 @@ use crate::shared::lib::sign::Signer;
 use crate::shared::lib::time::now_ms;
 
 /// “I've got it” under an alarm, from anyone listed. The first press stops the alarm's repeat for everyone and
-/// rewrites the alarm's message with who took it. A later press, or one under an alarm that ended, changes nothing.
+/// rewrites the alarm's message with who took it, and the incident keeps who and when. A later press, or one under an alarm that ended, changes nothing.
 pub struct AcknowledgeAlarm {
     db: Db,
     outbox: Outbox,
@@ -67,6 +68,11 @@ impl AcknowledgeAlarm {
             },
         )
         .await?;
+        if let Some(mut taken) = incident::of_intrusion(&mut tx, since).await? {
+            taken.acked_at = Some(now);
+            taken.acked_by = Some(name.to_owned());
+            incident::update(&mut tx, &taken).await?;
+        }
         tx.commit().await?;
         tracing::info!(actor = actor.as_str(), user_id, name, "Alarm acknowledged");
         let mut notification = Notification::new(

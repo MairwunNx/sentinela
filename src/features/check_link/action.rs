@@ -5,7 +5,7 @@ use std::time::Duration;
 use tokio::task::JoinSet;
 
 use super::db::outages;
-use crate::entities::arming;
+use crate::entities::arming::{self, ArmingState};
 use crate::entities::camera::Camera;
 use crate::entities::link::{self, LinkBoard, LinkState, Notice, OUTAGE_PREFIX, Outage, Target};
 use crate::entities::service_state;
@@ -86,9 +86,8 @@ impl CheckLink {
         state.outages = next;
         self.measure(&state, now);
         self.board.write(state);
-        let paused = arming.pause_until.is_some_and(|until| now < until);
         for notice in notices {
-            self.notify(&notice, paused, now);
+            self.notify(&notice, &arming, now);
             self.announce(notice, now).await;
         }
         Ok(())
@@ -220,11 +219,11 @@ impl CheckLink {
         );
     }
 
-    /// Tells the people about a lost link or its return. A pause mutes a camera and the router, never the whole home:
-    /// a home gone silent may be a burglar who cut the power, and nothing else would tell.
-    fn notify(&self, notice: &Notice, paused: bool, now: i64) {
+    /// Tells the people about a lost link or its return. A pause mutes a camera and the router, never the whole home,
+    /// which is CRITICAL: a home gone silent may be a burglar who cut the power, and nothing else would tell.
+    fn notify(&self, notice: &Notice, state: &ArmingState, now: i64) {
         let notification = notification(notice, self.router.is_some(), now);
-        if paused && notice.target != Target::Home {
+        if arming::mutes(state, notification.severity, now) {
             tracing::info!("Notifications are paused: {}", notification.body.en);
             return;
         }

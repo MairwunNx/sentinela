@@ -1,5 +1,5 @@
-use super::db::queries;
 use crate::entities::audit::{self, Actor, AuditEntry};
+use crate::entities::segment;
 use crate::shared::infra::db::Db;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
@@ -8,8 +8,7 @@ use crate::shared::lib::time::now_ms;
 const MARGIN_MS: i64 = 60_000;
 
 /// Holds the recordings of a span, with a minute on each side, for `storage.incident_retention_days`: neither
-/// the ring buffer nor the budget deletes them until then. Incidents (TASK-13) call it as they open and close;
-/// `/local/recordings/pin` calls it by hand.
+/// the ring buffer nor the budget deletes them until then. `/local/recordings/pin` calls it by hand.
 pub struct PinRecordings {
     db: Db,
     retention_ms: i64,
@@ -30,8 +29,8 @@ impl PinRecordings {
         let (from, to) = (from - MARGIN_MS, to + MARGIN_MS);
         let mut tx = self.db.begin().await?;
         let pinned = match camera {
-            Some(camera) => queries::pin_camera(&mut tx, camera, from, to, until).await?,
-            None => queries::pin(&mut tx, from, to, until).await?,
+            Some(camera) => segment::pin_camera(&mut tx, camera, from, to, until).await?,
+            None => segment::pin(&mut tx, from, to, until).await?,
         };
         let detail = Some(format!("{}{from}–{to}, {pinned} segments", camera.map(|camera| format!("{camera} ")).unwrap_or_default()));
         audit::create(&mut tx, &AuditEntry { at: now, actor, action: "pin", from_mode: None, to_mode: None, detail }).await?;

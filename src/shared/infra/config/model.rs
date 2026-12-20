@@ -18,6 +18,7 @@ pub struct Config {
     pub database: Database,
     pub arming: Arming,
     pub alarm: Alarm,
+    pub incidents: Incidents,
     pub recording: Recording,
     pub detection: Detection,
     pub people: People,
@@ -161,6 +162,32 @@ pub struct Arming {
 impl Default for Arming {
     fn default() -> Self {
         Self { exit_delay_seconds: 60, entry_delay_seconds: 30, entry_zones: vec!["entry".into()] }
+    }
+}
+
+/// How events link into incidents, and the rules of sound.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Incidents {
+    /// Seconds after an incident's latest event that a new event still joins it: a person who walks past both cameras
+    /// is one incident, one message.
+    #[schemars(range(min = 10, max = 600))]
+    pub window_seconds: u32,
+    /// Seconds after a sound in which motion or a person on any camera turns it into an intrusion. Without them the
+    /// sound alone is a warning with a clip.
+    #[schemars(range(min = 5, max = 300))]
+    pub sound_follow_seconds: u32,
+    /// Seconds of the clip that comes with a sound alone, half before the sound and half after.
+    #[schemars(range(min = 4, max = 60))]
+    pub sound_clip_seconds: u32,
+    /// Seconds of each camera's clip after the alarm or the entry delay began, 5 of them before it.
+    #[schemars(range(min = 10, max = 120))]
+    pub alarm_clip_seconds: u32,
+}
+
+impl Default for Incidents {
+    fn default() -> Self {
+        Self { window_seconds: 60, sound_follow_seconds: 30, sound_clip_seconds: 10, alarm_clip_seconds: 20 }
     }
 }
 

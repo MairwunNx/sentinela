@@ -53,6 +53,16 @@ entry_zones = ["entry"]   # elsewhere the alarm is instant
 [alarm]
 triggers = ["person", "contact"]
 
+# Events of one window link into one incident: a person who walks past both cameras is one message, and the clips
+# follow. A sound alone is a warning with a clip, so you judge yourself whether it was a firecracker. A sound and
+# then motion or a person on any camera is an intrusion, whatever [alarm] lists: the entry delay in an entry zone,
+# the alarm elsewhere.
+[incidents]
+window_seconds = 60         # 10–600: how long after its latest event an incident takes new ones
+sound_follow_seconds = 30   # 5–300: motion this soon after a sound makes it an intrusion
+sound_clip_seconds = 10     # 4–60: the clip of a sound alone, half before it and half after
+alarm_clip_seconds = 20     # 10–120: each camera's clip of an intrusion, 5 s of it before the start
+
 [recording]
 buffer_minutes = 15  # 1–240: the main stream's ring buffer
 

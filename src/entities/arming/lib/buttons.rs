@@ -48,6 +48,29 @@ pub fn intrusion_buttons(signer: &Signer, now: i64, since: i64, alarm: bool, tri
     buttons
 }
 
+/// The buttons under a warning that is no intrusion, such as a sound nobody moved after: disarm, because it's you,
+/// a pause of 15 minutes, and the snapshots.
+pub fn warning_buttons(signer: &Signer, now: i64) -> Vec<Action> {
+    let expires = (now + VALID_MS) / 1000;
+    vec![
+        Action {
+            kind: ActionKind::Disarm,
+            label: Text::new("✅ It's me – disarm", "✅ Soy yo – desactivar", "✅ Это я — снять с охраны"),
+            token: signer.sign("disarm", expires),
+        },
+        Action {
+            kind: ActionKind::Mute,
+            label: Text::new("🔇 Pause for 15 min", "🔇 Pausa de 15 min", "🔇 Пауза на 15 мин"),
+            token: signer.sign("mute-15", expires),
+        },
+        Action {
+            kind: ActionKind::Snapshots,
+            label: Text::new("📸 Snapshots", "📸 Fotos", "📸 Снимки"),
+            token: signer.sign("snapshots", expires),
+        },
+    ]
+}
+
 /// The key that groups an intrusion's alerts, from the moment it began.
 pub fn incident_key(since: i64) -> String {
     format!("intrusion-{since}")

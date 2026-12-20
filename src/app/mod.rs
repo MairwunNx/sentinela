@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use crate::features::{
-    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_people, detect_sound, handle_event, record_video,
-    send_heartbeat, show_config_schema, snapshot_database, store_recordings,
+    advance_mode, check_config, check_link, deliver_notification, detect_motion, detect_people, detect_sound, follow_incidents,
+    handle_event, record_video, send_heartbeat, show_config_schema, snapshot_database, store_recordings,
 };
 use crate::shared::infra::config::{self, Config};
 use crate::shared::infra::log;
@@ -101,6 +101,7 @@ async fn run(config: Config) -> ExitCode {
     let mut tasks = Vec::new();
     tasks.push(tokio::spawn(advance_mode::run(container.advance_mode.clone(), stopped.clone())));
     tasks.push(tokio::spawn(handle_event::run(container.handle_event.clone(), bus_out)));
+    tasks.push(tokio::spawn(follow_incidents::run(container.follow_incidents.clone(), stopped.clone())));
     let outbox = container.outbox.take().expect("the outbox starts once");
     tasks.push(tokio::spawn(deliver_notification::run(container.deliver_notification.clone(), outbox)));
     let inbox = container.inbox.take().expect("the inbox starts once");

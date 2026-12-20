@@ -8,7 +8,8 @@ use crate::entities::arming::{self, ArmingState, Command, Delays, Mode};
 use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::camera::{self, Camera};
 use crate::entities::event;
-use crate::shared::infra::db::Db;
+use crate::entities::incident::{self, Incident, Kind};
+use crate::shared::infra::db::{Db, Tx};
 use crate::shared::infra::events::{Event, EventKind};
 use crate::shared::infra::go2rtc::Go2rtc;
 use crate::shared::infra::metrics::Metrics;
@@ -17,8 +18,9 @@ use crate::shared::lib::errors::AppError;
 use crate::shared::lib::sign::Signer;
 use crate::shared::lib::time::now_ms;
 
-/// Takes one event from any source: counts it, and while guarded keeps it and lets an alarm trigger move the mode.
-/// Disarmed, the event reaches only the log.
+/// Takes one event from any source: counts it, and while guarded keeps it, links it into an incident, and lets an
+/// alarm trigger move the mode. A sound followed within `sound_follow` by motion or a person on any camera is an
+/// intrusion too, whatever the triggers. Disarmed, the event reaches only the log.
 pub struct HandleEvent {
     db: Db,
     delays: Delays,
@@ -29,6 +31,16 @@ pub struct HandleEvent {
     default_triggers: Vec<EventKind>,
     /// Where the first alert of an intrusion takes its picture: go2rtc, the cameras, and the folder for the files.
     pictures: Option<Pictures>,
+    rules: Rules,
+}
+
+/// How events link into incidents.
+#[derive(Debug, Clone, Copy)]
+pub struct Rules {
+    /// A new event joins an incident whose latest event is at most this old.
+    pub window_ms: i64,
+    /// Motion or a person this soon after a sound is an intrusion.
+    pub sound_follow_ms: i64,
 }
 
 /// What an alert's buttons need: the key that signs them, and the cameras that turn, whose arrows go under an alert
@@ -52,13 +64,14 @@ const PICTURE_KEEP_MS: i64 = 60 * 60 * 1000;
 
 /// What the event did to the guard.
 enum Outcome {
-    /// The mode moved: from, to.
-    Moved(ArmingState, ArmingState),
+    /// The mode moved: from, to, and whether a sound before the event made it an intrusion.
+    Moved(ArmingState, ArmingState, bool),
     /// One more trigger while the intrusion's alert is out: the state, and the triggers so far.
     More(ArmingState, i64),
 }
 
 impl HandleEvent {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         db: Db,
         delays: Delays,
@@ -67,28 +80,29 @@ impl HandleEvent {
         buttons: Buttons,
         default_triggers: Vec<EventKind>,
         pictures: Option<Pictures>,
+        rules: Rules,
     ) -> Self {
-        Self { db, delays, metrics, outbox, buttons, default_triggers, pictures }
+        Self { db, delays, metrics, outbox, buttons, default_triggers, pictures, rules }
     }
 
     pub async fn run(&self, event: Event) -> Result<(), AppError> {
         self.metrics.add_event(event.kind.as_str());
         let now = now_ms();
         let outcome = self.intrude(&event, now).await?;
-        let (from, to, more) = match outcome {
+        let (from, to, more, escalated) = match outcome {
             None => {
                 tracing::info!(source = %event.source, kind = event.kind.as_str(), camera = event.camera.as_deref().unwrap_or("-"), "Event");
                 return Ok(());
             }
-            Some(Outcome::Moved(from, to)) => (Some(from), to, None),
-            Some(Outcome::More(state, count)) => (None, state, Some(count)),
+            Some(Outcome::Moved(from, to, escalated)) => (Some(from), to, None, escalated),
+            Some(Outcome::More(state, count)) => (None, state, Some(count), false),
         };
         if let Some(from) = &from {
             self.metrics.add_transition(from.mode.as_str(), to.mode.as_str());
             tracing::warn!(from = from.mode.as_str(), to = to.mode.as_str(), trigger = to.trigger.as_deref().unwrap_or("-"), "Intrusion");
         }
-        let place = match to.trigger.as_deref() {
-            Some(place) => Text::new(place, place, place),
+        let place = match to.trigger.as_deref().map(place) {
+            Some(place) => Text::new(&place, &place, &place),
             None => Text::new("a camera", "una cámara", "камера"),
         };
         let seconds = self.delays.entry_ms / 1000;
@@ -97,13 +111,13 @@ impl HandleEvent {
                 Severity::Warning,
                 Text::new("Someone came in", "Alguien ha entrado", "Кто-то вошёл"),
                 Text::new(
-                    format!("{}. Disarm within {seconds} s, or the alarm starts.", place.en),
-                    format!("{}. Desactiva la vigilancia en {seconds} s o salta la alarma.", place.es),
-                    format!("{}. Снимите охрану за {seconds} с, иначе начнётся тревога.", place.ru),
+                    format!("{}{}. Disarm within {seconds} s, or the alarm starts.", heard(escalated).en, place.en),
+                    format!("{}{}. Desactiva la vigilancia en {seconds} s o salta la alarma.", heard(escalated).es, place.es),
+                    format!("{}{}. Снимите охрану за {seconds} с, иначе начнётся тревога.", heard(escalated).ru, place.ru),
                 ),
             ),
             Mode::Alarm => {
-                let what = what(event.kind);
+                let what = if escalated { after_sound(event.kind) } else { what(event.kind) };
                 (
                     Severity::Critical,
                     Text::new("Alarm", "Alarma", "Тревога"),
@@ -126,7 +140,7 @@ impl HandleEvent {
                 format!("Началось: {}.\nПоследнее: {} — {camera}. Срабатываний: {count}.", place.ru, what.ru),
             );
         }
-        if to.pause_until.is_some_and(|until| now < until) {
+        if arming::mutes(&to, severity, now) {
             tracing::info!("Notifications are paused: {}", body.en);
             return Ok(());
         }
@@ -173,7 +187,7 @@ impl HandleEvent {
         Ok(started)
     }
 
-    /// Keeps the event while guarded and moves the mode on an intrusion: the change, if any.
+    /// Keeps the event while guarded, links it into an incident, and moves the mode on an intrusion: the change, if any.
     async fn intrude(&self, event: &Event, now: i64) -> Result<Option<Outcome>, AppError> {
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;
@@ -181,39 +195,187 @@ impl HandleEvent {
             tx.commit().await?;
             return Ok(None);
         }
-        event::create(&mut tx, event).await?;
         // Only the chosen kinds are an intrusion, a person and an opened door by default. Others are only kept.
         let triggers = alarm_trigger::effective(alarm_trigger::list(&mut tx).await?, &self.default_triggers);
-        if !triggers.kinds.contains(&event.kind) {
-            tx.commit().await?;
-            return Ok(None);
-        }
-        let command = Command::Intrusion { camera: event.camera.clone(), zone: event.zone.clone() };
-        let Some(next) = arming::next(&state, &command, now, &self.delays).ok().flatten() else {
-            // Already in the entry delay or the alarm: the alert grows.
-            let more = match state.mode {
-                Mode::EntryDelay | Mode::Alarm => {
+        let trigger = triggers.kinds.contains(&event.kind);
+        // The exit delay and a lost link open no incident: the link has its own alerts.
+        let watching = matches!(state.mode, Mode::Armed | Mode::EntryDelay | Mode::Alarm)
+            && !matches!(event.kind, EventKind::Offline | EventKind::Online);
+        let intruding = matches!(state.mode, Mode::EntryDelay | Mode::Alarm);
+        let mut current = if watching { self.current(&mut tx, event.at, intruding).await? } else { None };
+        // A sound, then within moments motion or a person anywhere: someone is inside, whatever the triggers say. The
+        // latest sound counts, not only the one that opened the incident.
+        let heard = match &current {
+            Some(incident) if incident.id != 0 && incident.sound_at.is_some() => queries::last_sound(&mut tx, incident.id).await?,
+            _ => None,
+        };
+        let escalates = !trigger
+            && state.mode == Mode::Armed
+            && matches!(event.kind, EventKind::Motion | EventKind::Person)
+            && heard.is_some_and(|heard| (0..=self.rules.sound_follow_ms).contains(&(event.at - heard)));
+
+        let mut outcome = None;
+        if trigger || escalates {
+            let command = Command::Intrusion { camera: event.camera.clone(), zone: event.zone.clone() };
+            match arming::next(&state, &command, now, &self.delays).ok().flatten() {
+                Some(next) => {
+                    arming::update(&mut tx, &next).await?;
+                    let cause = if escalates { "sound, then " } else { "" };
+                    let entry = AuditEntry {
+                        at: now,
+                        actor: Actor::System,
+                        action: "intrusion",
+                        from_mode: Some(state.mode.as_str()),
+                        to_mode: Some(next.mode.as_str()),
+                        detail: Some(format!("{cause}{} from {}", event.kind.as_str(), event.source)),
+                    };
+                    audit::create(&mut tx, &entry).await?;
+                    if state.mode == Mode::Armed {
+                        // A new intrusion: the incident of the sound before it grows into it, or a new one opens.
+                        let incident = current.get_or_insert_with(|| opened(Kind::Intrusion, event.at));
+                        incident.kind = Kind::Intrusion;
+                        incident.intrusion_at = Some(next.since);
+                    }
+                    outcome = Some(Outcome::Moved(state.clone(), next, escalates));
+                }
+                // Already in the entry delay or the alarm: the alert grows.
+                None if intruding => {
                     let kinds: Vec<&str> = triggers.kinds.iter().map(|kind| kind.as_str()).collect();
                     let started = audit::intrusion_start(&mut tx).await?.unwrap_or(state.since);
-                    Some(Outcome::More(state.clone(), queries::count_since(&mut tx, started, &kinds).await?))
+                    if current.is_none() {
+                        let mut incident = opened(Kind::Intrusion, event.at);
+                        incident.intrusion_at = Some(started);
+                        current = Some(incident);
+                    }
+                    outcome = Some(Outcome::More(state.clone(), queries::count_since(&mut tx, started, &kinds).await? + 1));
                 }
-                _ => None,
-            };
-            tx.commit().await?;
-            return Ok(more);
+                None => {}
+            }
+        } else if watching && event.kind == EventKind::Sound && state.mode == Mode::Armed {
+            // A sound alone opens an incident: a warning with a clip, unless someone moves after it.
+            let incident = current.get_or_insert_with(|| opened(Kind::Sound, event.at));
+            // The first sound, or a new one after the warning went out: its own warning, unless someone moves.
+            if incident.sound_at.is_none() || incident.warned_at.is_some() {
+                incident.sound_at = Some(event.at);
+                incident.sound_camera = event.camera.clone();
+                incident.warned_at = None;
+            }
+        }
+
+        let incident_id = match current {
+            Some(mut incident) => {
+                let mode = outcome.as_ref().map_or(state.mode, |outcome| match outcome {
+                    Outcome::Moved(_, to, _) | Outcome::More(to, _) => to.mode,
+                });
+                grow(&mut incident, event, mode);
+                if incident.id == 0 {
+                    Some(incident::create(&mut tx, &incident).await?)
+                } else {
+                    incident::update(&mut tx, &incident).await?;
+                    Some(incident.id)
+                }
+            }
+            None => None,
         };
-        arming::update(&mut tx, &next).await?;
-        let entry = AuditEntry {
-            at: now,
-            actor: Actor::System,
-            action: "intrusion",
-            from_mode: Some(state.mode.as_str()),
-            to_mode: Some(next.mode.as_str()),
-            detail: Some(format!("{} from {}", event.kind.as_str(), event.source)),
-        };
-        audit::create(&mut tx, &entry).await?;
+        event::create(&mut tx, event, incident_id).await?;
         tx.commit().await?;
-        Ok(Some(Outcome::Moved(state, next)))
+        Ok(outcome)
+    }
+
+    /// The open incident a new event joins: the intrusion that goes on, or the one whose latest event is within the
+    /// window.
+    async fn current(&self, tx: &mut Tx, at: i64, intruding: bool) -> Result<Option<Incident>, AppError> {
+        let open = incident::open(tx).await?;
+        let started = if intruding { audit::intrusion_start(tx).await? } else { None };
+        Ok(open
+            .into_iter()
+            .rev()
+            .find(|incident| (started.is_some() && incident.intrusion_at == started) || at - incident.last_at <= self.rules.window_ms))
+    }
+}
+
+/// A new incident, not yet saved: its ID is 0.
+fn opened(kind: Kind, at: i64) -> Incident {
+    Incident {
+        id: 0,
+        kind,
+        opened_at: at,
+        last_at: at,
+        closed_at: None,
+        severity: "info".into(),
+        status: "open".into(),
+        summary: None,
+        cameras: Vec::new(),
+        sound_at: None,
+        sound_camera: None,
+        intrusion_at: None,
+        warned_at: None,
+        clips_at: None,
+        acked_at: None,
+        acked_by: None,
+        disarmed_at: None,
+        disarmed_by: None,
+    }
+}
+
+/// The longest summary: a long alarm keeps its start and says how much more came.
+const SUMMARY_CHARS: usize = 400;
+
+/// Adds the event to the incident: its time, its camera, a step of the summary, and the severity the mode gives.
+fn grow(incident: &mut Incident, event: &Event, mode: Mode) {
+    incident.last_at = incident.last_at.max(event.at);
+    let camera = event.camera.as_deref().unwrap_or("-");
+    if event.camera.is_some() && !incident.cameras.iter().any(|name| name == camera) {
+        incident.cameras.push(camera.to_owned());
+    }
+    let step = format!("{camera} {}", event.kind.as_str());
+    let summary = incident.summary.get_or_insert_with(String::new);
+    if !summary.ends_with(&step) && summary.chars().count() < SUMMARY_CHARS {
+        if !summary.is_empty() {
+            summary.push_str(" → ");
+        }
+        summary.push_str(&step);
+    }
+    let severity = match (mode, incident.kind) {
+        (Mode::Alarm, _) => "critical",
+        (Mode::EntryDelay, _) | (_, Kind::Sound) => "warning",
+        _ => "info",
+    };
+    if rank(severity) > rank(&incident.severity) {
+        incident.severity = severity.to_owned();
+    }
+}
+
+fn rank(severity: &str) -> u8 {
+    match severity {
+        "critical" => 2,
+        "warning" => 1,
+        _ => 0,
+    }
+}
+
+/// “A sound, then: ”, before the place of an entry delay a sound led to.
+fn heard(escalated: bool) -> Text {
+    if escalated {
+        Text::new("A sound, then motion: ", "Un ruido y luego movimiento: ", "Звук, затем движение: ")
+    } else {
+        Text::same("")
+    }
+}
+
+/// What a sound and the event after it are, for the alert.
+fn after_sound(kind: EventKind) -> Text {
+    match kind {
+        EventKind::Person => Text::new("A sound, then a person", "Un ruido y luego una persona", "Звук, затем человек"),
+        _ => Text::new("A sound, then motion", "Un ruido y luego movimiento", "Звук, затем движение"),
+    }
+}
+
+/// Where it happened, for a person: `hallway/entry`, or `terrace` alone where the zone has the camera's name.
+fn place(trigger: &str) -> String {
+    match trigger.split_once('/') {
+        Some((camera, zone)) if camera == zone => camera.to_owned(),
+        _ => trigger.to_owned(),
     }
 }
 

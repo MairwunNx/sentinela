@@ -14,6 +14,7 @@ pub mod detect_sound;
 pub mod disarm;
 pub mod export_clip;
 pub mod finish_browser_sign_in;
+pub mod follow_incidents;
 pub mod handle_event;
 pub mod health;
 pub mod keep_signing_key;

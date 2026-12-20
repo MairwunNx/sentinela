@@ -7,10 +7,10 @@ use tokio::sync::{mpsc, watch};
 
 use crate::entities::camera::Camera;
 use crate::entities::link::LinkBoard;
-use crate::entities::segment::{Stream, UsageBoard};
+use crate::entities::segment::{Clipper, Stream, UsageBoard};
 use crate::entities::{
-    alarm_ack, alarm_trigger, arming, audit, calibration, chat_user, delivery, event, incident, segment, service_state, session,
-    sound_threshold, user_language,
+    alarm_ack, alarm_trigger, arming, audit, calibration, chat_user, delivery, event, incident, incident_clip, segment, service_state,
+    session, sound_threshold, user_language,
 };
 use crate::features::{
     acknowledge_alarm::AcknowledgeAlarm,
@@ -28,7 +28,8 @@ use crate::features::{
     disarm::Disarm,
     export_clip::ExportClip,
     finish_browser_sign_in::FinishBrowserSignIn,
-    handle_event::{Buttons, HandleEvent, Pictures},
+    follow_incidents::{FollowIncidents, Timing},
+    handle_event::{Buttons, HandleEvent, Pictures, Rules},
     health::CheckHealth,
     keep_signing_key::KeepSigningKey,
     list_cameras::ListCameras,
@@ -101,6 +102,7 @@ pub struct Container {
     pub set_alarm_triggers: Arc<SetAlarmTriggers>,
     pub advance_mode: Arc<AdvanceMode>,
     pub handle_event: Arc<HandleEvent>,
+    pub follow_incidents: Arc<FollowIncidents>,
     pub report_event: Arc<ReportEvent>,
     pub resume_guard: Arc<ResumeGuard>,
     pub stop_service: Arc<StopService>,
@@ -172,6 +174,7 @@ impl Container {
             &event::MIGRATIONS[..],
             &delivery::MIGRATIONS[..],
             &incident::MIGRATIONS[..],
+            &incident_clip::MIGRATIONS[..],
             &segment::MIGRATIONS[..],
             &session::MIGRATIONS[..],
             &service_state::MIGRATIONS[..],
@@ -398,14 +401,8 @@ impl Container {
         let usage = Arc::new(UsageBoard::default());
         let take_snapshot = Arc::new(TakeSnapshot::new(db.clone(), cameras.clone(), go2rtc.clone()));
         let turn_camera = Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone()));
-        let export_clip = Arc::new(ExportClip::new(
-            db.clone(),
-            cameras.clone(),
-            bucket.clone(),
-            queue.clone(),
-            data_dir.join("clips"),
-            Arc::new(Remux::new("ffmpeg")),
-        ));
+        let clipper = Clipper::new(bucket.clone(), queue.clone(), data_dir.join("clips"), Arc::new(Remux::new("ffmpeg")));
+        let export_clip = Arc::new(ExportClip::new(db.clone(), cameras.clone(), clipper.clone()));
         let show_alarm_triggers = Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone()));
         let set_alarm_triggers = Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone()));
         let list_recipients = Arc::new(ListRecipients::new(db.clone(), users.clone()));
@@ -433,6 +430,22 @@ impl Container {
             calibration_minutes: detection.calibration_minutes,
         });
         let pictures = go2rtc.clone().map(|go2rtc| Pictures { go2rtc, cameras: watched.clone(), folder: data_dir.join("alerts") });
+        let incidents = &config.incidents;
+        let follow_incidents = Arc::new(FollowIncidents::new(
+            db.clone(),
+            outbox.clone(),
+            clipper,
+            signer.clone(),
+            watched.iter().map(|camera| camera.name.clone()).collect(),
+            data_dir.join("alerts"),
+            Timing {
+                window_ms: i64::from(incidents.window_seconds) * 1000,
+                sound_follow_ms: i64::from(incidents.sound_follow_seconds) * 1000,
+                sound_clip_ms: i64::from(incidents.sound_clip_seconds) * 1000,
+                alarm_clip_ms: i64::from(incidents.alarm_clip_seconds) * 1000,
+            },
+            retention_ms,
+        ));
 
         Ok(Self {
             authenticate: Arc::new(Authenticate::new(db.clone(), users.clone())),
@@ -495,7 +508,12 @@ impl Container {
                 Buttons { signer, turning },
                 default_triggers,
                 pictures,
+                Rules {
+                    window_ms: i64::from(config.incidents.window_seconds) * 1000,
+                    sound_follow_ms: i64::from(config.incidents.sound_follow_seconds) * 1000,
+                },
             )),
+            follow_incidents,
             report_event: Arc::new(ReportEvent::new(local_inbox)),
             resume_guard: Arc::new(ResumeGuard::new(db.clone(), version, streams.clone(), metrics.clone())),
             check_link: (

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Incident } from "../lib/api";
+  import { api, type Incident, type IncidentClip } from "../lib/api";
   import { dateTime, t } from "../lib/i18n.svelte";
   import { app, failed } from "../lib/state.svelte";
 
@@ -36,6 +36,12 @@
     const to = Math.min(incident.closed_at ?? incident.opened_at + OPEN_MS, from + MAX_MS);
     clip = { id: incident.id, camera, url: `/api/cameras/${encodeURIComponent(camera)}/clip?from=${from}&to=${to}` };
   }
+
+  /** The clip the incident sent: the same span the alert carried. */
+  function replay(incident: Incident, sent: IncidentClip) {
+    const url = `/api/cameras/${encodeURIComponent(sent.camera)}/clip?from=${sent.from}&to=${sent.to}`;
+    clip = { id: incident.id, camera: sent.camera, url };
+  }
 </script>
 
 <section class="card">
@@ -51,10 +57,20 @@
           <div class="line">
             <strong>{dateTime(incident.opened_at)}</strong>
             <span class="badge">{incident.severity}</span>
+            {#if incident.kind}<span class="hint">{t(`kind_${incident.kind}`)}</span>{/if}
             <span class="hint">{incident.closed_at ? t("closed") : t("open")}</span>
           </div>
           {#if incident.summary}<p>{incident.summary}</p>{/if}
+          {#if incident.acked_by && incident.acked_at}
+            <p class="hint">{t("ackedBy", { name: incident.acked_by, time: dateTime(incident.acked_at) })}</p>
+          {/if}
+          {#if incident.disarmed_by && incident.disarmed_at}
+            <p class="hint">{t("disarmedBy", { name: incident.disarmed_by, time: dateTime(incident.disarmed_at) })}</p>
+          {/if}
           <div class="clips">
+            {#each incident.clips ?? [] as sent (sent.camera + sent.from)}
+              <button class="plain" onclick={() => replay(incident, sent)}>🎞 {sent.camera} · {dateTime(sent.from)}</button>
+            {/each}
             {#each app.cameras as camera (camera.name)}
               <button class="plain" onclick={() => show(incident, camera.name)}>🎬 {t("clip", { camera: camera.name })}</button>
             {/each}

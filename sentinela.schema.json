@@ -422,6 +422,45 @@
       },
       "type": "object"
     },
+    "Incidents": {
+      "additionalProperties": false,
+      "description": "How events link into incidents, and the rules of sound.",
+      "properties": {
+        "alarm_clip_seconds": {
+          "default": 20,
+          "description": "Seconds of each camera's clip after the alarm or the entry delay began, 5 of them before it.",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 10,
+          "type": "integer"
+        },
+        "sound_clip_seconds": {
+          "default": 10,
+          "description": "Seconds of the clip that comes with a sound alone, half before the sound and half after.",
+          "format": "uint32",
+          "maximum": 60,
+          "minimum": 4,
+          "type": "integer"
+        },
+        "sound_follow_seconds": {
+          "default": 30,
+          "description": "Seconds after a sound in which motion or a person on any camera turns it into an intrusion. Without them the\nsound alone is a warning with a clip.",
+          "format": "uint32",
+          "maximum": 300,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "window_seconds": {
+          "default": 60,
+          "description": "Seconds after an incident's latest event that a new event still joins it: a person who walks past both cameras\nis one incident, one message.",
+          "format": "uint32",
+          "maximum": 600,
+          "minimum": 10,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Language": {
       "description": "The languages the service speaks.",
       "oneOf": [
@@ -1008,6 +1047,15 @@
       "default": {
         "rtsp_url": null,
         "url": null
+      }
+    },
+    "incidents": {
+      "$ref": "#/$defs/Incidents",
+      "default": {
+        "alarm_clip_seconds": 20,
+        "sound_clip_seconds": 10,
+        "sound_follow_seconds": 30,
+        "window_seconds": 60
       }
     },
     "link": {

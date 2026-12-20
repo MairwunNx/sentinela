@@ -16,7 +16,7 @@ pub struct DisarmedBody {
 
 /// `POST /local/disarm`: the machine itself acts as an admin.
 pub async fn handle(State(disarm): State<Arc<Disarm>>) -> Result<Json<DisarmedBody>, AppError> {
-    let state = disarm.run(Actor::Local, Role::Admin, None).await?;
+    let state = disarm.run(Actor::Local, Role::Admin, "local", None).await?;
     Ok(Json(DisarmedBody { mode: state.mode.as_str() }))
 }
 
@@ -25,6 +25,7 @@ pub async fn handle_web(
     State(disarm): State<Arc<Disarm>>,
     Extension(signed_in): Extension<SignedIn>,
 ) -> Result<Json<DisarmedBody>, AppError> {
-    let state = disarm.run(Actor::Web, signed_in.role, None).await?;
+    let who = signed_in.username.map_or_else(|| signed_in.user_id.to_string(), |name| format!("@{name}"));
+    let state = disarm.run(Actor::Web, signed_in.role, &who, None).await?;
     Ok(Json(DisarmedBody { mode: state.mode.as_str() }))
 }

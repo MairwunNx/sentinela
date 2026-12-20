@@ -36,7 +36,6 @@ impl Severity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(dead_code, reason = "an alert's clip comes with the incidents (TASK-13)")]
 pub enum MediaKind {
     Photo,
     Video,

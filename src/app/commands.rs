@@ -259,7 +259,7 @@ impl Commands {
                 Ok(answer)
             }
             Command::Arm { force } => arm::command(&self.arm, actor, role, force).await,
-            Command::Disarm { incident } => disarm::command(&self.disarm, actor, role, incident).await.map(Answer::text),
+            Command::Disarm { incident } => disarm::command(&self.disarm, actor, role, &from.name, incident).await.map(Answer::text),
             Command::Mute { minutes, incident } => {
                 pause_alerts::command(&self.pause_alerts, actor, role, minutes, incident).await.map(Answer::text)
             }

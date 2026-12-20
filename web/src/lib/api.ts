@@ -53,13 +53,28 @@ export type Status = {
 export type Trigger = "person" | "motion" | "sound" | "contact";
 export type Triggers = { triggers: Trigger[]; source: "saved" | "config" };
 
+export type IncidentClip = {
+  camera: string;
+  stream: string;
+  from: number;
+  to: number;
+};
+
 export type Incident = {
   id: number;
+  kind: "sound" | "intrusion";
   opened_at: number;
+  last_at: number;
   closed_at: number | null;
   severity: string;
   status: string;
   summary: string | null;
+  cameras: string[];
+  clips: IncidentClip[];
+  acked_at: number | null;
+  acked_by: string | null;
+  disarmed_at: number | null;
+  disarmed_by: string | null;
 };
 
 export type CalibrationCamera = {

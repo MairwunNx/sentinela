@@ -26,3 +26,13 @@ pub async fn count_since(tx: &mut Tx, since: i64, kinds: &[&str]) -> sqlx::Resul
     }
     Ok(count + i64::from(opener))
 }
+
+/// When the incident last heard a sound: the latest `sound` event it took.
+pub async fn last_sound(tx: &mut Tx, incident_id: i64) -> sqlx::Result<Option<i64>> {
+    let row = tx
+        .query("SELECT MAX(at) AS at FROM events WHERE incident_id = ? AND kind = 'sound'")
+        .bind(incident_id)
+        .fetch_one(tx.conn())
+        .await?;
+    row.try_get("at")
+}

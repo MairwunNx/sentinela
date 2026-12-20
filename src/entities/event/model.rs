@@ -1,6 +1,6 @@
 use crate::shared::infra::db::Migration;
 
-pub const MIGRATIONS: [Migration; 2] = [
+pub const MIGRATIONS: [Migration; 3] = [
     Migration {
         id: "2026-12-20-events",
         statements: &[
@@ -21,4 +21,6 @@ pub const MIGRATIONS: [Migration; 2] = [
         id: "2026-12-20-events-severity",
         statements: &["ALTER TABLE events ADD COLUMN severity VARCHAR(16)", "ALTER TABLE events ADD COLUMN detail TEXT"],
     },
+    // The incident an event belongs to, none for an event no incident took.
+    Migration { id: "2026-12-20-events-incident", statements: &["ALTER TABLE events ADD COLUMN incident_id BIGINT"] },
 ];

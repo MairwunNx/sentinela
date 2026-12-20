@@ -10,6 +10,7 @@ pub mod chat_user;
 pub mod delivery;
 pub mod event;
 pub mod incident;
+pub mod incident_clip;
 pub mod link;
 pub mod segment;
 pub mod service_state;

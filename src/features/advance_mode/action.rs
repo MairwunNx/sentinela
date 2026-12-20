@@ -92,7 +92,7 @@ impl AdvanceMode {
             }
             _ => return Ok(Some(to)),
         };
-        if to.pause_until.is_some_and(|until| now < until) {
+        if arming::mutes(&to, notification.severity, now) {
             tracing::info!("Notifications are paused: {}", notification.body.en);
         } else {
             self.outbox.post(notification);
