@@ -1,3 +1,4 @@
+use crate::entities::chat_user;
 use crate::entities::session::{self, SignedIn};
 use crate::shared::infra::config::TelegramUser;
 use crate::shared::infra::db::Db;
@@ -23,7 +24,8 @@ impl Authenticate {
         let Some(found) = session::read(&mut tx, &id).await? else {
             return Err(AppError::Unauthorized("sign in first".into()));
         };
-        let role = session::role_of(&self.users, found.user_id, found.username.as_deref());
+        let bound = chat_user::read(&mut tx, "telegram", &found.user_id.to_string()).await?.and_then(|user| user.listed_as);
+        let role = session::role_of(&self.users, found.user_id, bound.as_deref());
         let Some(role) = role.filter(|_| found.expires_at > now_ms()) else {
             session::delete(&mut tx, &id).await?;
             tx.commit().await?;

@@ -1,5 +1,5 @@
 use crate::entities::session::{self, SignedIn};
-use crate::entities::user_language;
+use crate::entities::{chat_user, user_language};
 use crate::shared::infra::config::TelegramUser;
 use crate::shared::infra::db::Db;
 use crate::shared::lib::errors::AppError;
@@ -32,15 +32,15 @@ impl ShowMe {
     pub async fn run(&self, signed_in: SignedIn) -> Result<Me, AppError> {
         let mut tx = self.db.begin().await?;
         let chosen = user_language::read(&mut tx, signed_in.user_id).await?;
+        let bound = chat_user::read(&mut tx, "telegram", &signed_in.user_id.to_string()).await?.and_then(|user| user.listed_as);
         tx.commit().await?;
-        let language = chosen.unwrap_or_else(|| self.configured(&signed_in));
+        let language = chosen.unwrap_or_else(|| self.configured(&signed_in, bound.as_deref()));
         Ok(Me { signed_in, language, language_chosen: chosen.is_some(), browser_sign_in: self.browser_sign_in })
     }
 
-    /// The language of the person's `telegram.users` entry, by ID or username, or else `notify.language`.
-    fn configured(&self, signed_in: &SignedIn) -> Language {
-        session::user_of(&self.users, signed_in.user_id, signed_in.username.as_deref())
-            .and_then(|user| user.language)
-            .unwrap_or(self.default_language)
+    /// The language of the person's `telegram.users` entry, by ID or the username the bot bound, or else
+    /// `notify.language`.
+    fn configured(&self, signed_in: &SignedIn, bound: Option<&str>) -> Language {
+        session::user_of(&self.users, signed_in.user_id, bound).and_then(|user| user.language).unwrap_or(self.default_language)
     }
 }

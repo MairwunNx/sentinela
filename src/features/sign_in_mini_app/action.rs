@@ -1,3 +1,4 @@
+use crate::entities::chat_user;
 use crate::entities::session::{self, Opened};
 use crate::shared::infra::config::TelegramUser;
 use crate::shared::infra::db::Db;
@@ -27,12 +28,15 @@ impl SignInMiniApp {
             tracing::warn!("Mini App sign-in refused: {why}");
             AppError::Unauthorized("the Mini App's launch data didn't check out: open it again from the bot".into())
         })?;
-        let Some(role) = session::role_of(&self.users, identity.id, identity.username.as_deref()) else {
+        let mut tx = self.db.begin().await?;
+        let bound = chat_user::read(&mut tx, "telegram", &identity.id.to_string()).await?.and_then(|user| user.listed_as);
+        let Some(role) = session::role_of(&self.users, identity.id, bound.as_deref()) else {
             tracing::warn!(user_id = identity.id, "Mini App sign-in of an account nobody listed");
-            return Err(AppError::Forbidden("this Telegram account isn't on the list".into()));
+            return Err(AppError::Forbidden(
+                "this Telegram account isn't on the list, or its listed username hasn't pressed Start in the bot yet".into(),
+            ));
         };
         let now = now_ms();
-        let mut tx = self.db.begin().await?;
         session::delete_expired(&mut tx, now).await?;
         let opened = session::open(&mut tx, identity.id, identity.username, role, now, self.ttl_ms).await?;
         tx.commit().await?;
