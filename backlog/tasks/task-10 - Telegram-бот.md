@@ -1,15 +1,15 @@
 ---
 id: TASK-10
 title: Telegram-бот
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T18:49:54Z'
+updated_date: '2026-12-20T18:50:04Z'
 field_updated_at:
-  status: '2026-12-20T17:55:20.762Z'
+  status: '2026-12-20T18:50:04.581Z'
   assignee: '2026-12-20T17:55:20.762Z'
-  content: '2026-12-20T18:49:54.701Z'
+  content: '2026-12-20T18:50:04.581Z'
 labels:
   - telegram
 milestone: m-0
@@ -114,6 +114,9 @@ workflow_history:
     checked: {ac: [11, 16]}
   - at: '2026-12-20T18:49:54Z'
     checked: {ac: [14]}
+  - at: '2026-12-20T18:50:04Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -183,3 +186,13 @@ workflow_history:
 
 Калибровка в тишине 2026-12-20: первая попытка в 18:45 UTC шумная (фон −49 и −57 dBFS, пики −17 и −21) — не принята. Повтор 18:47:00–18:48:00 UTC по согласованию с владельцем: фон −72 dBFS на обеих камерах, пики −48 и −52, предложено 30,5 и 26 дБ; принято кнопкой «✅ Принять предложенное» в /calibrate, /calibrate показывает «порог 30.5 дБ (сохранён)» и «26.0 дБ (сохранён)», в sound_thresholds источник bot. Это локальный стенд, на сервер пороги не переносятся. После rebase на integrate: язык — одна таблица user_languages (TASK-16) для бота и веба, /language es → GET /api/me «es, chosen», PUT /api/me/language ru → /status бота по-русски. Тревога от детектора людей (TASK-12) пришла со снимком с рамками 1280×720 и стрелками. Найдено: счётчик срабатываний терял открывшее событие детектора (его время раньше записи о вторжении) — исправлено, проверено: «Срабатываний: 3» при трёх событиях person.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Бот Sentinela стал пультом охраны с телефона. Постоянная клавиатура с эмодзи, /help с кнопками, /status с кнопками следующего шага. /snap присылает альбомы до 10 полноразмерных кадров со стрелками поворота, /clip — минуты записи со звуком, /live открывает Mini App, /triggers, /calibrate с кнопкой «Принять», /tone, /language (один выбор с вебом, таблица user_languages).
+
+Тревога приходит со снимком (с рамками людей от TASK-12, если он есть) и стрелками камеры. Новые срабатывания правят то же сообщение, CRITICAL повторяется каждые 30 с до «Принял», кнопки привязаны к инциденту. Username привязывается к ID один раз (chat_users), чужие получают отказ и попадают в audit, тот же принцип — во входе в веб.
+
+Всё проверено на тестовом боте @mairwunnx_sentinela_test_bot от аккаунта владельца (Telethon). Прод пересоздан как @mairwunnx_sentinela_bot (старый токен в SENTINELA_TELEGRAM_BOT_TOKEN_OLD). Перенесено: клип в тревоге — TASK-13, /archive — TASK-20, второй живой получатель — TASK-17. Вики — страница Telegram bot.
+<!-- SECTION:FINAL_SUMMARY:END -->
