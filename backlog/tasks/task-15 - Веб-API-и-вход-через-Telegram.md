@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-19T23:44:41Z'
+updated_date: '2026-12-20T00:14:42Z'
 field_updated_at:
   status: '2026-12-19T23:31:53.859Z'
   assignee: '2026-12-19T23:31:53.859Z'
-  content: '2026-12-19T23:44:41.212Z'
+  content: '2026-12-20T00:14:42.718Z'
 labels:
   - web
 milestone: m-0
@@ -139,6 +139,13 @@ workflow_history:
 - `GET /api/auth/telegram` — 303 на oauth.telegram.org с PKCE и cookie `__Host-sentinela-login`, Telegram отвечает «Bot domain invalid» (домен не задан в BotFather). Без параметра `origin` Telegram отвечает «origin required» — параметр добавлен. Неверный `state` в callback — 303 на страницу входа с причиной.
 - Не проверено: обмен кода и проверка `id_token` (нужна настройка Login Widget в BotFather и `TELEGRAM_LOGIN_SECRET`), JS страницы входа в настоящем Mini App, прокси через туннель Cloudflare и настоящий go2rtc (нужен деплой sentinela в стек).
 - cargo fmt --check, cargo clippy --all-targets -D warnings, bun run check — чисто. faa-review: одно замечание (фильтр запросов MSE в обработчике) исправлено — фильтр перенесён в порт go2rtc.
+
+Живое видео и снимки — всем ролям в любом режиме (ответ на Q2 — «в», 2026-12-20): `camera::stream_to_watch` больше не смотрит на режим, `take_snapshot` и `watch_live` не читают режим охраны. Запись и preload — по-прежнему только в охране (decision-6 уточнено).
+
+Проверка с настоящим go2rtc 2026-12-20 (alexxit/go2rtc:1.11.0 на Маке против камер, подробности — в notes TASK-8), вход через Mini App initData, подписанный настоящим токеном бота:
+- ARMED, до изменения: admin и viewer — снимок cam-1 200 image/jpeg, ffprobe 2304×1296 (165 КБ, 0,5 с) и 1280×720 с `?sub=true`. WebSocket MSE cam-2 — MIME `video/mp4; codecs="avc1.640029,mp4a.40.2"`, за 6 с 123 сообщения, 792 КБ, ffprobe: H.264 2304×1296 и AAC, 5,4 с.
+- DISARMED, до изменения: снимок и WebSocket — 409 «the home isn't guarded».
+- DISARMED, после изменения: admin и viewer — снимки 200 (2304×1296 и 1280×720, 0,2–0,3 с), WebSocket MSE — 135 сообщений, около 840 КБ за 6 с, H.264 2304×1296 и AAC. Через 4 с после просмотра у потоков go2rtc нет продюсеров, preload пуст — камера закрыта. В журнале по записи на каждый просмотр: `snapshot cam-1, user …`, `live cam-2, user …`.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -155,6 +162,10 @@ Asked 2026-12-19T23:44:40Z by @claude
 Asked 2026-12-19T23:44:41Z by @claude
 
 > Живое видео и снимки сейчас доступны только в охране (decision-6: в DISARMED потоки не тянутся, дома за людьми не смотрим). Варианты: а) оставить так (рекомендую), б) разрешить admin смотреть и в DISARMED, в) разрешить всем ролям всегда.
+
+Answered 2026-12-20T00:14:42Z by @MairwunNx
+
+> в) — всем ролям всегда. Сделано 2026-12-20: запись по-прежнему только в охране, decision-6 уточнено.
 
 ### Q3
 

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::entities::arming;
 use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::camera::{self, Camera};
 use crate::entities::session::SignedIn;
@@ -9,7 +8,7 @@ use crate::shared::infra::go2rtc::Go2rtc;
 use crate::shared::lib::errors::AppError;
 use crate::shared::lib::time::now_ms;
 
-/// A still picture of a camera, through go2rtc, while the home is guarded. The journal notes who looked.
+/// A still picture of a camera, through go2rtc, in any mode. The journal notes who looked.
 pub struct TakeSnapshot {
     db: Db,
     cameras: Vec<Camera>,
@@ -26,8 +25,7 @@ impl TakeSnapshot {
         let go2rtc = self.go2rtc.as_ref().ok_or_else(|| AppError::Upstream("no go2rtc.url in the config".into()))?;
         let now = now_ms();
         let mut tx = self.db.begin().await?;
-        let state = arming::read(&mut tx).await?;
-        let stream = camera::stream_to_watch(&self.cameras, name, sub, state.mode.guards())?;
+        let stream = camera::stream_to_watch(&self.cameras, name, sub)?;
         let detail = Some(format!("{stream}, user {}", signed_in.user_id));
         audit::create(&mut tx, &AuditEntry { at: now, actor: Actor::Web, action: "snapshot", from_mode: None, to_mode: None, detail })
             .await?;
