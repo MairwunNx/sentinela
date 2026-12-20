@@ -44,6 +44,10 @@ impl DeliverNotification {
         for route in self.routes.iter().filter(|route| notification.severity >= route.min_severity) {
             running.spawn(deliver(self.db.clone(), route.clone(), notification.clone()));
         }
+        // Without a channel that wants it, the log is the only place the notification reaches.
+        if running.is_empty() {
+            tracing::info!(severity = notification.severity.as_str(), title = %notification.title.en, "Notification: {}", notification.body.en);
+        }
         let mut deliveries = Vec::new();
         while let Some(done) = running.join_next().await {
             match done {
