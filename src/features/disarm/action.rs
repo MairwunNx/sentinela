@@ -7,6 +7,7 @@ use crate::shared::infra::db::Db;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::streams::StreamControl;
 use crate::shared::lib::errors::AppError;
+use crate::shared::lib::text::Text;
 use crate::shared::lib::time::now_ms;
 
 /// Turns the guard off from any mode, the alarm included, and stops the streams.
@@ -28,8 +29,9 @@ impl Disarm {
         let now = now_ms();
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;
-        let next = arming::next(&state, &Command::Disarm, now, &self.delays).map_err(|why| AppError::Conflict(why.into()))?;
-        let next = next.ok_or_else(|| AppError::Conflict("nothing to disarm".into()))?;
+        let next = arming::next(&state, &Command::Disarm, now, &self.delays).map_err(AppError::Refused)?;
+        let next =
+            next.ok_or_else(|| AppError::Refused(Text::new("nothing to disarm", "nada que desactivar", "снимать с охраны нечего")))?;
         arming::update(&mut tx, &next).await?;
         let entry = AuditEntry {
             at: now,

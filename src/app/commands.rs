@@ -88,10 +88,20 @@ impl Commands {
         };
         match result {
             Ok(text) => text.get(language).to_owned(),
-            Err(AppError::Conflict(why) | AppError::InvalidInput(why)) => {
+            Err(AppError::Refused(why) | AppError::Rejected(why)) => {
+                let why = why.get(language);
                 Text::new(format!("Can't: {why}."), format!("No se puede: {why}."), format!("Не получилось: {why}."))
                     .get(language)
                     .to_owned()
+            }
+            Err(AppError::Forbidden(why)) => {
+                tracing::warn!(channel, sender, "A command refused: {why}");
+                Text::new("You may only watch.", "Solo puedes mirar.", "Вам можно только смотреть.").get(language).to_owned()
+            }
+            // A refusal in English only: the sender gets a plain answer in their language, the log keeps why.
+            Err(error @ (AppError::Conflict(_) | AppError::InvalidInput(_) | AppError::NotFound(_) | AppError::Unauthorized(_))) => {
+                tracing::warn!(channel, sender, "A command refused: {error}");
+                Text::new("Can't do that now.", "No se puede ahora.", "Сейчас это не получится.").get(language).to_owned()
             }
             Err(error) => {
                 tracing::error!(channel, "A command failed: {error}");

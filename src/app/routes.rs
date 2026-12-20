@@ -89,7 +89,8 @@ impl IntoResponse for AppError {
             AppError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             AppError::Forbidden(_) => StatusCode::FORBIDDEN,
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
-            AppError::Conflict(_) => StatusCode::CONFLICT,
+            AppError::Conflict(_) | AppError::Refused(_) => StatusCode::CONFLICT,
+            AppError::Rejected(_) => StatusCode::BAD_REQUEST,
             AppError::Db(error) => {
                 tracing::error!("The database failed: {error}");
                 StatusCode::INTERNAL_SERVER_ERROR

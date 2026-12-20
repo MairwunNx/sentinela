@@ -3,6 +3,7 @@ use crate::entities::audit::{self, Actor, AuditEntry};
 use crate::entities::session::{self, Role};
 use crate::shared::infra::db::Db;
 use crate::shared::lib::errors::AppError;
+use crate::shared::lib::text::Text;
 use crate::shared::lib::time::now_ms;
 
 /// Silences notifications for some minutes, or ends the pause with 0. The guard keeps watching and recording.
@@ -22,7 +23,11 @@ impl PauseAlerts {
     pub async fn run(&self, actor: Actor, role: Role, minutes: u32) -> Result<ArmingState, AppError> {
         session::require_admin(role)?;
         if minutes > MAX_MINUTES {
-            return Err(AppError::InvalidInput(format!("a pause lasts at most {MAX_MINUTES} minutes")));
+            return Err(AppError::Rejected(Text::new(
+                format!("a pause lasts at most {MAX_MINUTES} minutes"),
+                format!("una pausa dura como mucho {MAX_MINUTES} minutos"),
+                format!("пауза длится не больше {MAX_MINUTES} минут"),
+            )));
         }
         let now = now_ms();
         let mut tx = self.db.begin().await?;

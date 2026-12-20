@@ -6,6 +6,7 @@ pub mod expand;
 pub mod rate_limit;
 pub mod secret;
 pub mod sign;
+pub mod text;
 pub mod time;
 pub mod tree;
 pub mod url;

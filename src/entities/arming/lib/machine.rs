@@ -1,6 +1,7 @@
 //! The guard's state machine, as a pure function: the features feed it commands and save what it returns.
 
 use crate::entities::arming::model::{ArmingState, Mode};
+use crate::shared::lib::text::Text;
 
 /// What can change the mode.
 #[derive(Debug, Clone)]
@@ -24,8 +25,8 @@ pub struct Delays {
     pub entry_zones: Vec<String>,
 }
 
-/// The next state, `Ok(None)` when the command changes nothing, or why it's refused.
-pub fn next(state: &ArmingState, command: &Command, now: i64, delays: &Delays) -> Result<Option<ArmingState>, &'static str> {
+/// The next state, `Ok(None)` when the command changes nothing, or why it's refused, in every language.
+pub fn next(state: &ArmingState, command: &Command, now: i64, delays: &Delays) -> Result<Option<ArmingState>, Text> {
     let to = |mode: Mode, deadline: Option<i64>, trigger: Option<String>| ArmingState {
         mode,
         since: now,
@@ -36,8 +37,12 @@ pub fn next(state: &ArmingState, command: &Command, now: i64, delays: &Delays) -
     Ok(match (state.mode, command) {
         (Mode::Disarmed, Command::Arm) if delays.exit_ms == 0 => Some(to(Mode::Armed, None, None)),
         (Mode::Disarmed, Command::Arm) => Some(to(Mode::Arming, Some(now + delays.exit_ms), None)),
-        (_, Command::Arm) => return Err("the guard is on already"),
-        (Mode::Disarmed, Command::Disarm) => return Err("the guard is off already"),
+        (_, Command::Arm) => {
+            return Err(Text::new("the guard is on already", "la vigilancia ya está activada", "охрана уже включена"));
+        }
+        (Mode::Disarmed, Command::Disarm) => {
+            return Err(Text::new("the guard is off already", "la vigilancia ya está desactivada", "охрана уже снята"));
+        }
         // Disarming also ends a pause: the next arming starts with notifications on.
         (_, Command::Disarm) => Some(ArmingState { pause_until: None, ..to(Mode::Disarmed, None, None) }),
         (Mode::Arming, Command::Tick) if state.deadline.is_none_or(|deadline| now >= deadline) => Some(to(Mode::Armed, None, None)),

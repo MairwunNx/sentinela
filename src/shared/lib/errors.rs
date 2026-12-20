@@ -1,3 +1,5 @@
+use super::text::Text;
+
 /// The errors an action may return. The app turns them into HTTP codes.
 #[derive(Debug)]
 pub enum AppError {
@@ -9,8 +11,13 @@ pub enum AppError {
     Forbidden(String),
     /// No such thing, such as a camera nobody listed. The app answers 404.
     NotFound(String),
-    /// The request clashes with the current state, such as arming twice. The app answers 409.
+    /// The request clashes with the current state. The app answers 409.
     Conflict(String),
+    /// A refusal a person reads, such as arming twice, in every language: a channel answers in the sender's own,
+    /// HTTP in English. The app answers 409.
+    Refused(Text),
+    /// Input a person sent that breaks a rule, such as a pause too long, in every language. The app answers 400.
+    Rejected(Text),
     /// The database failed. The app answers 500.
     Db(sqlx::Error),
     /// A service outside the process failed, such as the bucket. The app answers 502.
@@ -31,6 +38,7 @@ impl std::fmt::Display for AppError {
             | Self::Forbidden(message)
             | Self::NotFound(message)
             | Self::Conflict(message) => f.write_str(message),
+            Self::Refused(text) | Self::Rejected(text) => f.write_str(&text.en),
             Self::Db(error) => write!(f, "the database failed: {error}"),
             Self::Upstream(message) => write!(f, "{message}"),
         }

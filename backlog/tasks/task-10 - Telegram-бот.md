@@ -4,9 +4,9 @@ title: Telegram-бот
 status: To Do
 assignee: []
 created_date: '2026-12-19T19:44:41Z'
-updated_date: '2026-12-20T00:04:19Z'
+updated_date: '2026-12-20T00:16:30Z'
 field_updated_at:
-  content: '2026-12-20T00:04:19.072Z'
+  content: '2026-12-20T00:16:30.123Z'
 labels:
   - telegram
 milestone: m-0
@@ -62,4 +62,7 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 Найдено при исправлении TASK-8 (2026-12-20): команда arm из канала (src/app/commands.rs → arm::command в src/features/arm/command.rs) вызывает arm.run с confirmed = false, поэтому с выключенной или недоступной камерой бот поставить на охрану не может — получает отказ. Бот должен показать предупреждение с кнопкой «Поставить всё равно», которая повторяет arm с confirmed = true (как ?confirm=true в вебе).
+
+Отказы команд на языке получателя (ответ владельца «переведи», 2026-12-20): раньше ответ канала смешивал языки — «Не получилось: the guard is off already.». Теперь `Text` и `Language` лежат в `shared/lib/text.rs` (`notify` их реэкспортирует), у `AppError` есть `Refused(Text)` (409) и `Rejected(Text)` (400) — отказ, который читает человек, сразу на en, es, ru. `arming::next` возвращает причину отказа как `Text`, `arm` («нет связи с …: подтвердите…»), `disarm` и `pause_alerts` (лимит паузы) отдают `Refused`/`Rejected`. `app/commands.rs` берёт текст на языке отправителя, HTTP по-прежнему отвечает по-английски. Прочие отказы только на английском канал не пересказывает: отправитель получает «Сейчас это не получится.», причина — в журнале. Телеграм в фичах не появился.
+Проверено cargo run на Маке с токеном бота из secrets.toml, команды — от аккаунта владельца через telegram-mcp в @sentinela_home_bot: язык ru — /disarm в DISARMED → «Не получилось: охрана уже снята.», /mute 5000 → «Не получилось: пауза длится не больше 1440 минут.». Язык es — /disarm → «No se puede: la vigilancia ya está desactivada.», /arm → «Activando: la vigilancia empieza en 19 s.», повторный /arm → «No se puede: la vigilancia ya está activada.», /disarm → «La vigilancia está desactivada.». HTTP: POST /local/disarm — 409 {"error":"the guard is off already"}, pause 5000 — 400.
 <!-- SECTION:NOTES:END -->

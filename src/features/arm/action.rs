@@ -8,6 +8,7 @@ use crate::shared::infra::db::Db;
 use crate::shared::infra::metrics::Metrics;
 use crate::shared::infra::streams::StreamControl;
 use crate::shared::lib::errors::AppError;
+use crate::shared::lib::text::Text;
 use crate::shared::lib::time::now_ms;
 
 /// Turns the guard on: the exit delay starts, and the streams with it. A camera whose RTSP port didn't answer the
@@ -31,17 +32,19 @@ impl Arm {
         let offline: Vec<String> =
             self.board.read().cameras.into_iter().filter(|camera| camera.rtsp_up == Some(false)).map(|camera| camera.name).collect();
         if !offline.is_empty() && !confirmed {
-            return Err(AppError::Conflict(format!(
-                "no link to {}: confirm to arm without {}",
-                offline.join(", "),
-                if offline.len() == 1 { "it" } else { "them" }
+            let names = offline.join(", ");
+            let one = offline.len() == 1;
+            return Err(AppError::Refused(Text::new(
+                format!("no link to {names}: confirm to arm without {}", if one { "it" } else { "them" }),
+                format!("no hay conexión con {names}: confirma para activar sin {}", if one { "ella" } else { "ellas" }),
+                format!("нет связи с {names}: подтвердите, чтобы поставить на охрану без {}", if one { "неё" } else { "них" }),
             )));
         }
         let now = now_ms();
         let mut tx = self.db.begin().await?;
         let state = arming::read(&mut tx).await?;
-        let next = arming::next(&state, &Command::Arm, now, &self.delays).map_err(|why| AppError::Conflict(why.into()))?;
-        let next = next.ok_or_else(|| AppError::Conflict("nothing to arm".into()))?;
+        let next = arming::next(&state, &Command::Arm, now, &self.delays).map_err(AppError::Refused)?;
+        let next = next.ok_or_else(|| AppError::Refused(Text::new("nothing to arm", "nada que activar", "ставить на охрану нечего")))?;
         arming::update(&mut tx, &next).await?;
         let entry = AuditEntry {
             at: now,
