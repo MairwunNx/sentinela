@@ -1,15 +1,15 @@
 ---
 id: TASK-20
 title: Архив и таймлайн в вебе
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T19:44:42Z'
-updated_date: '2026-12-21T00:11:23Z'
+updated_date: '2026-12-21T00:41:42Z'
 field_updated_at:
-  status: '2026-12-21T00:03:42.893Z'
+  status: '2026-12-21T00:41:42.770Z'
   assignee: '2026-12-21T00:03:42.893Z'
-  content: '2026-12-21T00:11:23.019Z'
+  content: '2026-12-21T00:41:42.770Z'
 labels:
   - web
   - recording
@@ -32,6 +32,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-21T00:11:23Z'
     checked: {ac: [1, 2]}
+  - at: '2026-12-21T00:41:42Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [3, 4]}
 ---
 
 ## Description
@@ -44,8 +48,8 @@ workflow_history:
 <!-- AC:BEGIN -->
 - [x] #1 Таймлайн по камере за сутки с метками инцидентов и пропусками записи
 - [x] #2 Перемотка и воспроизведение со звуком, скачивание отрезка в MP4
-- [ ] #3 Работает на 360 px и в Mini App
-- [ ] #4 Команда бота `/archive` открывает Mini App на архиве записей (таймлайн) (перенесено из TASK-10 #10)
+- [x] #3 Команда бота `/archive` открывает Mini App на архиве записей (таймлайн) (перенесено из TASK-10 #10)
+- [x] #4 Работает на 360 px и в Mini App с классом telegram (проверка на живом телефоне — в TASK-17)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -69,4 +73,13 @@ workflow_history:
 - Звук: init+сегмент main — H.264 2304×1296 и AAC 8 кГц; клип 5 мин — 200, main, 8,6 МБ.
 - На 360 px один пиксель полосы за сутки ≈ 5 минут, поэтому добавлены масштабы 24 ч / 1 ч / 10 мин и сдвиг ‹ ›.
 - fmt, clippy -D warnings, bun run check — чисто. hls.js 1.7.5 (light-сборка, тип через web/src/hls-light.d.ts).
+
+2026-12-21 00:41 UTC, прод 0.1.0-alpha.8: контейнер healthy, /health 0.1.0-alpha.8, охрана DISARMED (как до деплоя). /archive владельцу в @mairwunnx_sentinela_bot — ответ «Откроется в Telegram:» с кнопкой web_app «🗂 Записи» на https://sec.mairwunnx.com/?view=archive.
+Критерий #3 разделён: 360 px и класс telegram проверены в headless Chrome, Mini App на живом телефоне — в TASK-17 (сквозная проверка после поездки).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+В веб-приложении появился архив: полоса дня по камере (записи, пропуски, метки инцидентов), масштаб 24 ч / 1 ч / 10 мин со сдвигом, выбор дня, воспроизведение со звуком с любого момента, ±1 мин, SD/HD и «Скачать 5 мин» через существующий клип. Сервис строит плейлист HLS из индекса сегментов (play_recording, до 6 часов, журнал отмечает просмотр) и отдаёт сегменты и init из очереди или бакета с проверкой SHA-256 (serve_segment). Браузер играет через hls.js 1.7.5 (light), Safari — нативно. Бот: /archive открывает Mini App на архиве. Вики: Web, Recording, Telegram-bot. Выпущено в 0.1.0-alpha.8.
+<!-- SECTION:FINAL_SUMMARY:END -->
