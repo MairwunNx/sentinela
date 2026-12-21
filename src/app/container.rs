@@ -38,6 +38,7 @@ use crate::features::{
     list_recordings::ListRecordings,
     pause_alerts::PauseAlerts,
     pin_recordings::PinRecordings,
+    play_recording::PlayRecording,
     recognize_sender::RecognizeSender,
     record_video::{RecordVideo, Target},
     report_event::ReportEvent,
@@ -45,6 +46,7 @@ use crate::features::{
     send_heartbeat::SendHeartbeat,
     send_incident_stills::SendIncidentStills,
     serve_metrics::ServeMetrics,
+    serve_segment::ServeSegment,
     set_alarm_triggers::SetAlarmTriggers,
     set_sound_threshold::SetSoundThreshold,
     show_alarm_triggers::ShowAlarmTriggers,
@@ -136,6 +138,8 @@ pub struct Container {
     pub scene: SceneChanges,
     pub list_recordings: Arc<ListRecordings>,
     pub export_clip: Arc<ExportClip>,
+    pub play_recording: Arc<PlayRecording>,
+    pub serve_segment: Arc<ServeSegment>,
     pub pin_recordings: Arc<PinRecordings>,
     /// The recorder, its streams, and the switch that tells when the home is guarded: only with go2rtc.
     pub record_video: Option<(Arc<RecordVideo>, Vec<Target>, watch::Receiver<bool>)>,
@@ -435,6 +439,7 @@ impl Container {
         let turn_camera = Arc::new(TurnCamera::new(db.clone(), cameras.clone(), Arc::new(Onvif::new()), scene.clone()));
         let clipper = Clipper::new(bucket.clone(), queue.clone(), data_dir.join("clips"), Arc::new(Remux::new("ffmpeg")));
         let export_clip = Arc::new(ExportClip::new(db.clone(), cameras.clone(), clipper.clone()));
+        let serve_segment = Arc::new(ServeSegment::new(db.clone(), clipper.clone()));
         let show_alarm_triggers = Arc::new(ShowAlarmTriggers::new(db.clone(), default_triggers.clone()));
         let set_alarm_triggers = Arc::new(SetAlarmTriggers::new(db.clone(), default_triggers.clone()));
         let list_recipients = Arc::new(ListRecipients::new(db.clone(), users.clone()));
@@ -502,6 +507,8 @@ impl Container {
             watch_live: Arc::new(WatchLive::new(db.clone(), cameras.clone(), go2rtc)),
             list_recordings: Arc::new(ListRecordings::new(db.clone())),
             export_clip,
+            play_recording: Arc::new(PlayRecording::new(db.clone(), cameras.clone())),
+            serve_segment,
             pin_recordings: Arc::new(PinRecordings::new(db.clone(), retention_ms)),
             record_video,
             store_stills: Arc::new(StoreStills::new(db.clone(), bucket.clone(), stills_queue.clone(), retention_ms)),

@@ -3,6 +3,7 @@
   import { i18n, languages, t } from "./lib/i18n.svelte";
   import { app, failed, refreshMode, refreshStatus } from "./lib/state.svelte";
   import { startTelegram } from "./lib/telegram";
+  import Archive from "./components/Archive.svelte";
   import Calibration from "./components/Calibration.svelte";
   import CameraView from "./components/CameraView.svelte";
   import Guard from "./components/Guard.svelte";
@@ -90,6 +91,8 @@
       <CameraView {camera} />
     {/each}
   </section>
+
+  <Archive />
 
   <div class="more">
     <Triggers />

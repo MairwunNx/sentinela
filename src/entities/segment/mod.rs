@@ -6,8 +6,8 @@ mod lib;
 mod model;
 mod usage;
 
-pub use dal::{create, delete, find_by_path, from_row, set_uploaded};
+pub use dal::{create, delete, find, find_by_path, from_row, set_uploaded};
 pub use lib::clip::{ClipError, Clipper, MAX_CLIP_BYTES};
-pub use lib::queries::{for_clip, pin, pin_camera};
+pub use lib::queries::{for_clip, of_stream, pin, pin_camera};
 pub use model::{MIGRATIONS, NewSegment, Segment, Stream};
 pub use usage::{Usage, UsageBoard};

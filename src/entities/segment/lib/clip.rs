@@ -67,8 +67,9 @@ impl Clipper {
         })
     }
 
-    /// A segment or an init from the upload queue, or from the bucket once it went there.
-    async fn read(&self, key: &str) -> Result<Vec<u8>, ClipError> {
+    /// A segment or an init from the upload queue, or from the bucket once it went there: for a clip, and for the
+    /// archive's player piece by piece.
+    pub async fn read(&self, key: &str) -> Result<Vec<u8>, ClipError> {
         if let Ok(bytes) = tokio::fs::read(self.queue.join(key)).await {
             return Ok(bytes);
         }

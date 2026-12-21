@@ -71,6 +71,8 @@ pub enum Command {
     Tone,
     /// The web app inside Telegram, on the live video.
     Live,
+    /// The web app inside Telegram, on the archive of the recordings.
+    Archive,
 }
 
 impl Command {
@@ -118,6 +120,7 @@ impl Command {
             }),
             "tone" => Some(Self::Tone),
             "live" => Some(Self::Live),
+            "archive" => Some(Self::Archive),
             _ => None,
         }
     }

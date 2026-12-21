@@ -23,6 +23,17 @@ pub async fn create(tx: &mut Tx, segment: &NewSegment) -> sqlx::Result<()> {
     Ok(())
 }
 
+pub async fn find(tx: &mut Tx, id: i64) -> sqlx::Result<Option<Segment>> {
+    let row = tx
+        .query(
+            "SELECT id, camera, stream, path, init_path, started_at, duration_ms, bytes, sha256, pinned_until, uploaded_at FROM segments WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(tx.conn())
+        .await?;
+    row.as_ref().map(from_row).transpose()
+}
+
 /// The segment whose key is `path`.
 pub async fn find_by_path(tx: &mut Tx, path: &str) -> sqlx::Result<Option<Segment>> {
     let row = tx

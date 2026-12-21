@@ -54,6 +54,7 @@ pub fn menu() -> Vec<(&'static str, &'static str, Text)> {
             ),
         ),
         ("live", "📺", Text::new("live video in the app", "vídeo en directo en la app", "живое видео в приложении")),
+        ("archive", "🗂", Text::new("the recordings in the app", "las grabaciones en la app", "записи в приложении")),
         (
             "mute",
             "🔇",
@@ -316,12 +317,14 @@ impl Commands {
                     file,
                 )))
             }
-            Command::Live => Ok(self.open(Text::new("📺 Live video", "📺 Vídeo en directo", "📺 Живое видео"))),
+            Command::Live => Ok(self.open(Text::new("📺 Live video", "📺 Vídeo en directo", "📺 Живое видео"), "/")),
+            Command::Archive => Ok(self.open(Text::new("🗂 Recordings", "🗂 Grabaciones", "🗂 Записи"), "/?view=archive")),
         }
     }
 
-    /// A button that opens the web app at `path` inside the chat.
-    fn open(&self, label: Text) -> Answer {
+    /// A button that opens the web app at `path` inside the chat. A view goes in the query: Telegram takes the hash
+    /// for its launch data.
+    fn open(&self, label: Text, path: &str) -> Answer {
         let Some(url) = &self.web_url else {
             return Answer::text(Text::new(
                 "📺 The web app has no address yet. To open it here:\n\n\
@@ -342,7 +345,7 @@ impl Commands {
             ));
         };
         let text = Text::new("Opens in Telegram:", "Se abre en Telegram:", "Откроется в Telegram:");
-        Answer::part(Part::text(text).with_buttons(vec![vec![Button::Open { label, url: format!("{url}/") }]]))
+        Answer::part(Part::text(text).with_buttons(vec![vec![Button::Open { label, url: format!("{url}{path}") }]]))
     }
 }
 

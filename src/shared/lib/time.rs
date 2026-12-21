@@ -17,6 +17,12 @@ pub fn utc_iso(ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
+/// `2026-12-19T23:00:00.123Z`: a moment in UTC with its milliseconds, as HLS dates a recording.
+pub fn utc_iso_ms(ms: i64) -> String {
+    let (year, month, day, hour, minute, second) = civil(ms);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{:03}Z", ms.rem_euclid(1000))
+}
+
 /// The year, month, day, hour, minute, and second of a moment in UTC.
 fn civil(ms: i64) -> (i64, i64, i64, i64, i64, i64) {
     let seconds = ms.div_euclid(1000);
